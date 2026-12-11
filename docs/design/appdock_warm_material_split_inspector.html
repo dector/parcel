@@ -1,0 +1,327 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AppDock — Warm Material Split Inspector</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            'success-container': '#DCFCE7',
+            'on-success-container': '#14532D',
+            'warning-container': '#FEF3C7',
+            'on-warning-container': '#78350F',
+            'dark-primary': '#FDBA74',
+            'dark-on-primary': '#3D1E00',
+            'dark-primary-container': '#D97706',
+            'dark-on-primary-container': '#FFFFFF',
+            'dark-secondary-container': '#7C2D12',
+            'dark-on-secondary-container': '#FFEDD5',
+            'dark-background': '#1F1D1A',
+            'dark-on-background': '#F4EFEA',
+            'dark-surface': '#1F1D1A',
+            'dark-surface-container-lowest': '#181614',
+            'dark-surface-container-low': '#272420',
+            'dark-surface-container': '#302C27',
+            'dark-surface-container-high': '#3A352F',
+            'dark-on-surface': '#F4EFEA',
+            'dark-surface-variant': '#443C34',
+            'dark-on-surface-variant': '#CFC6BC',
+            'dark-outline': '#9C9288',
+            'dark-outline-variant': '#4D463F',
+            'dark-inverse-surface': '#F4EFEA',
+            'dark-inverse-on-surface': '#272420',
+            'dark-inverse-primary': '#B45309',
+          },
+          borderRadius: {
+            'xs': '4px',
+            'sm': '6px',
+            'DEFAULT': '6px',
+            'md': '12px',
+            'lg': '16px',
+            'full': '9999px',
+          },
+          spacing: {
+            'gutter-xs': '4px',
+            'gutter-sm': '8px',
+            'gutter-md': '16px',
+            'gutter-lg': '24px',
+            'gutter-xl': '32px',
+            'section': '32px',
+            'page-margin': '24px',
+          },
+          fontFamily: {
+            'display': ['"Space Grotesk"', 'sans-serif'],
+            'headline': ['"Space Grotesk"', 'sans-serif'],
+            'title': ['"Space Grotesk"', 'sans-serif'],
+            'body': ['"Geist"', 'sans-serif'],
+            'label': ['"Geist"', 'sans-serif'],
+            'mono': ['"Space Mono"', 'monospace'],
+          },
+          fontSize: {
+            'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.75px', fontWeight: '700' }],
+            'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '700' }],
+            'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.25px', fontWeight: '600' }],
+            'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+            'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+            'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+            'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+            'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+            'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+            'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+            'mono-sm': ['11px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+          },
+          transitionDuration: {
+            'state-change': '100ms',
+          },
+          transitionTimingFunction: {
+            'state-change': 'ease-out',
+          },
+        },
+      },
+    };
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Space+Grotesk:wght@600;700&amp;family=Space+Mono:wght@400;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-dark-surface text-dark-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col bg-dark-surface pb-24" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Flat Material Top App Bar -->
+    <header class="bg-dark-surface-container-low">
+      <div class="max-w-7xl mx-auto px-page-margin h-16 flex items-center justify-between gap-gutter-lg">
+        <div class="flex items-center gap-gutter-lg">
+          <a href="#catalog" class="flex items-center gap-2.5 text-dark-on-surface">
+            <span class="w-9 h-9 rounded-full bg-dark-primary text-dark-on-primary flex items-center justify-center">
+              <span class="material-symbols-outlined text-title-md">deployed_code</span>
+            </span>
+            <span class="font-headline text-headline-md text-dark-on-surface">AppDock</span>
+          </a>
+          <nav aria-label="Primary navigation" class="hidden md:flex items-center gap-2">
+            <a href="#catalog" aria-current="page" class="px-4 py-1.5 rounded-full bg-dark-surface-variant text-dark-primary font-body text-label-lg">Catalog</a>
+            <a href="#releases" class="px-4 py-1.5 rounded-full text-dark-on-surface-variant hover:bg-dark-surface-container font-body text-label-lg transition-colors duration-state-change ease-state-change">Releases</a>
+            <a href="#signing" class="px-4 py-1.5 rounded-full text-dark-on-surface-variant hover:bg-dark-surface-container font-body text-label-lg transition-colors duration-state-change ease-state-change">Signing</a>
+          </nav>
+        </div>
+
+        <div class="flex items-center gap-gutter-md">
+          <button type="button" data-action-toast="Upload modal ready." class="action-trigger inline-flex items-center gap-2 px-4 py-2 rounded-full bg-dark-primary text-dark-on-primary hover:bg-dark-primary-container hover:text-dark-on-primary-container font-body text-label-lg transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-title-md">upload</span>
+            <span>Upload Build</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Two-Pane Material Master-Detail Workspace -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-page-margin py-gutter-lg grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+
+      <!-- Left Pane: Flat Tonal App List (7 cols) -->
+      <section class="lg:col-span-7 flex flex-col gap-gutter-md">
+        <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+          <h1 class="font-headline text-headline-lg text-dark-on-surface">Applications</h1>
+          <div class="flex items-center gap-1.5">
+            <button data-platform="all" aria-pressed="true" type="button" class="split-chip px-3 py-1.5 rounded-full bg-dark-primary text-dark-on-primary font-body text-label-md">All</button>
+            <button data-platform="android" aria-pressed="false" type="button" class="split-chip px-3 py-1.5 rounded-full bg-dark-surface-container text-dark-on-surface-variant hover:text-dark-on-surface font-body text-label-md">Android</button>
+            <button data-platform="ios" aria-pressed="false" type="button" class="split-chip px-3 py-1.5 rounded-full bg-dark-surface-container text-dark-on-surface-variant hover:text-dark-on-surface font-body text-label-md">iOS</button>
+            <button data-platform="web" aria-pressed="false" type="button" class="split-chip px-3 py-1.5 rounded-full bg-dark-surface-container text-dark-on-surface-variant hover:text-dark-on-surface font-body text-label-md">Web</button>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-2.5">
+          <!-- Item 1 (Selected) -->
+          <button type="button" data-platform="android" data-app-name="Warehouse Scanner" data-app-meta="v2.14.0 (482) · Android APK · 42.8 MB" data-app-bundle="com.acme.warehouse.scanner" data-app-notes="Added Zebra TC52 hardware trigger support and offline SQLite manifest queue." data-app-cta="Install APK" class="split-row w-full text-left p-gutter-md rounded-lg bg-dark-surface-variant text-dark-on-surface flex items-center justify-between gap-4 transition-colors duration-state-change ease-state-change">
+            <div class="flex items-center gap-3.5 min-w-0">
+              <div class="w-11 h-11 rounded-lg bg-dark-primary text-dark-on-primary flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-title-md">qr_code_scanner</span>
+              </div>
+              <div class="min-w-0">
+                <p class="font-title text-title-md text-dark-on-surface">Warehouse Scanner</p>
+                <p class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">v2.14.0 (482) · Android · 14m ago</p>
+              </div>
+            </div>
+            <span class="px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-body text-label-sm shrink-0">Prod</span>
+          </button>
+
+          <!-- Item 2 -->
+          <button type="button" data-platform="web" data-app-name="CoreAPI Explorer" data-app-meta="v4.3.1 · Web App · Cloudflare Edge" data-app-bundle="coreapi.internal.acme.io" data-app-notes="Internal GraphQL and REST endpoint inspector for staging and production clusters." data-app-cta="Launch Web App" class="split-row w-full text-left p-gutter-md rounded-lg bg-dark-surface-container-low hover:bg-dark-surface-container text-dark-on-surface flex items-center justify-between gap-4 transition-colors duration-state-change ease-state-change">
+            <div class="flex items-center gap-3.5 min-w-0">
+              <div class="w-11 h-11 rounded-lg bg-dark-surface-container-high text-dark-primary flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-title-md">terminal</span>
+              </div>
+              <div class="min-w-0">
+                <p class="font-title text-title-md text-dark-on-surface">CoreAPI Explorer</p>
+                <p class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">v4.3.1 · Web · 1h ago</p>
+              </div>
+            </div>
+            <span class="px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-body text-label-sm shrink-0">Prod</span>
+          </button>
+
+          <!-- Item 3 -->
+          <button type="button" data-platform="ios" data-app-name="FieldOps Mobile" data-app-meta="v3.8.0-rc2 (914) · iOS IPA · 68.4 MB" data-app-bundle="com.acme.fieldops.ios" data-app-notes="Updated iOS 18 MapKit clustering and background telemetry sync for field technicians." data-app-cta="Install IPA" class="split-row w-full text-left p-gutter-md rounded-lg bg-dark-surface-container-low hover:bg-dark-surface-container text-dark-on-surface flex items-center justify-between gap-4 transition-colors duration-state-change ease-state-change">
+            <div class="flex items-center gap-3.5 min-w-0">
+              <div class="w-11 h-11 rounded-lg bg-dark-surface-container-high text-dark-primary flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-title-md">engineering</span>
+              </div>
+              <div class="min-w-0">
+                <p class="font-title text-title-md text-dark-on-surface">FieldOps Mobile</p>
+                <p class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">v3.8.0-rc2 (914) · iOS · 3h ago</p>
+              </div>
+            </div>
+            <span class="px-2.5 py-0.5 rounded-full bg-dark-secondary-container text-dark-on-secondary-container font-body text-label-sm shrink-0">Beta</span>
+          </button>
+
+          <!-- Item 4 -->
+          <button type="button" data-platform="android" data-app-name="Checkout QA" data-app-meta="v5.1.0-nightly (1204) · Android APK · 51.2 MB" data-app-bundle="com.acme.checkout.qa" data-app-notes="Sandbox POS terminal build with mock NFC tap-to-pay and receipt printer emulator." data-app-cta="Install APK" class="split-row w-full text-left p-gutter-md rounded-lg bg-dark-surface-container-low hover:bg-dark-surface-container text-dark-on-surface flex items-center justify-between gap-4 transition-colors duration-state-change ease-state-change">
+            <div class="flex items-center gap-3.5 min-w-0">
+              <div class="w-11 h-11 rounded-lg bg-dark-surface-container-high text-dark-primary flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-title-md">point_of_sale</span>
+              </div>
+              <div class="min-w-0">
+                <p class="font-title text-title-md text-dark-on-surface">Checkout QA</p>
+                <p class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">v5.1.0-nightly (1204) · Android · 42m ago</p>
+              </div>
+            </div>
+            <span class="px-2.5 py-0.5 rounded-full bg-warning-container text-on-warning-container font-body text-label-sm shrink-0">Nightly</span>
+          </button>
+
+          <!-- Item 5 -->
+          <button type="button" data-platform="web" data-app-name="Staff Portal" data-app-meta="v2.9.4 · Web App · SSO Protected" data-app-bundle="staff.internal.acme.io" data-app-notes="Employee directory, hardware provisioning requests, and VPN certificate renewal." data-app-cta="Launch Web App" class="split-row w-full text-left p-gutter-md rounded-lg bg-dark-surface-container-low hover:bg-dark-surface-container text-dark-on-surface flex items-center justify-between gap-4 transition-colors duration-state-change ease-state-change">
+            <div class="flex items-center gap-3.5 min-w-0">
+              <div class="w-11 h-11 rounded-lg bg-dark-surface-container-high text-dark-primary flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-title-md">badge</span>
+              </div>
+              <div class="min-w-0">
+                <p class="font-title text-title-md text-dark-on-surface">Staff Portal</p>
+                <p class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">v2.9.4 · Web · Yesterday</p>
+              </div>
+            </div>
+            <span class="px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-body text-label-sm shrink-0">Prod</span>
+          </button>
+
+          <!-- Item 6 -->
+          <button type="button" data-platform="ios" data-app-name="Storefront Reviewer" data-app-meta="v1.19.2 (308) · iOS IPA · 54.1 MB" data-app-bundle="com.acme.storefront.review" data-app-notes="Pre-release merchandising previewer with feature-flag toggles for product reviews." data-app-cta="Install IPA" class="split-row w-full text-left p-gutter-md rounded-lg bg-dark-surface-container-low hover:bg-dark-surface-container text-dark-on-surface flex items-center justify-between gap-4 transition-colors duration-state-change ease-state-change">
+            <div class="flex items-center gap-3.5 min-w-0">
+              <div class="w-11 h-11 rounded-lg bg-dark-surface-container-high text-dark-primary flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-title-md">storefront</span>
+              </div>
+              <div class="min-w-0">
+                <p class="font-title text-title-md text-dark-on-surface">Storefront Reviewer</p>
+                <p class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">v1.19.2 (308) · iOS · Dec 10</p>
+              </div>
+            </div>
+            <span class="px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-body text-label-sm shrink-0">Prod</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Right Pane: Pinned Flat Tonal Inspector (5 cols) -->
+      <aside class="lg:col-span-5 p-gutter-lg rounded-lg bg-dark-surface-container flex flex-col gap-gutter-md sticky top-6">
+        <header class="flex flex-col gap-1">
+          <span class="font-body text-label-sm text-dark-primary">SELECTED APPLICATION</span>
+          <h2 id="insp-name" class="font-headline text-headline-md text-dark-on-surface">Warehouse Scanner</h2>
+          <p id="insp-meta" class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">v2.14.0 (482) · Android APK · 42.8 MB</p>
+        </header>
+
+        <div class="p-gutter-md rounded-lg bg-dark-surface-container-low flex flex-col items-center gap-2">
+          <svg width="136" height="136" viewBox="0 0 24 24" class="bg-dark-surface-container-lowest p-2 rounded-md text-dark-on-surface" aria-label="QR code for selected build">
+            <rect x="1" y="1" width="6" height="6" fill="currentColor"></rect>
+            <rect x="2" y="2" width="4" height="4" fill="#FFFFFF"></rect>
+            <rect x="3" y="3" width="2" height="2" fill="currentColor"></rect>
+            <rect x="17" y="1" width="6" height="6" fill="currentColor"></rect>
+            <rect x="18" y="2" width="4" height="4" fill="#FFFFFF"></rect>
+            <rect x="19" y="3" width="2" height="2" fill="currentColor"></rect>
+            <rect x="1" y="17" width="6" height="6" fill="currentColor"></rect>
+            <rect x="2" y="18" width="4" height="4" fill="#FFFFFF"></rect>
+            <rect x="3" y="19" width="2" height="2" fill="currentColor"></rect>
+            <rect x="9" y="2" width="2" height="2" fill="currentColor"></rect>
+            <rect x="13" y="2" width="2" height="4" fill="currentColor"></rect>
+            <rect x="8" y="10" width="6" height="4" fill="currentColor"></rect>
+            <rect x="16" y="9" width="4" height="2" fill="currentColor"></rect>
+            <rect x="18" y="13" width="4" height="4" fill="currentColor"></rect>
+            <rect x="9" y="16" width="2" height="4" fill="currentColor"></rect>
+            <rect x="15" y="20" width="6" height="2" fill="currentColor"></rect>
+          </svg>
+          <span id="insp-bundle" class="font-mono text-mono-sm text-dark-on-surface-variant">com.acme.warehouse.scanner</span>
+        </div>
+
+        <div class="p-gutter-md rounded-lg bg-dark-surface-container-low flex flex-col gap-1.5">
+          <span class="font-body text-label-md text-dark-on-surface">Release Notes</span>
+          <p id="insp-notes" class="font-body text-body-sm text-dark-on-surface-variant text-pretty">Added Zebra TC52 hardware trigger support and offline SQLite manifest queue.</p>
+        </div>
+
+        <button id="insp-cta" type="button" data-action-toast="Installing Warehouse Scanner..." class="action-trigger w-full py-3 rounded-full bg-dark-primary text-dark-on-primary hover:bg-dark-primary-container hover:text-dark-on-primary-container font-body text-label-lg transition-colors duration-state-change ease-state-change">
+          Install APK
+        </button>
+      </aside>
+
+    </main>
+
+    <div id="action-toast" hidden role="status" aria-live="polite" class="fixed bottom-6 right-6 z-50 px-5 py-3 rounded-full bg-dark-inverse-surface text-dark-inverse-on-surface font-body text-body-sm flex items-center gap-2">
+      <span class="material-symbols-outlined text-title-md text-dark-inverse-primary">check_circle</span>
+      <span id="action-toast-text">Action completed</span>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const chips = document.querySelectorAll('.split-chip');
+      const rows = document.querySelectorAll('.split-row');
+      const inspName = document.getElementById('insp-name');
+      const inspMeta = document.getElementById('insp-meta');
+      const inspBundle = document.getElementById('insp-bundle');
+      const inspNotes = document.getElementById('insp-notes');
+      const inspCta = document.getElementById('insp-cta');
+
+      chips.forEach((ch) => {
+        ch.addEventListener('click', () => {
+          const p = ch.dataset.platform;
+          chips.forEach((b) => {
+            const sel = b === ch;
+            b.setAttribute('aria-pressed', String(sel));
+            b.className = sel
+              ? 'split-chip px-3 py-1.5 rounded-full bg-dark-primary text-dark-on-primary font-body text-label-md'
+              : 'split-chip px-3 py-1.5 rounded-full bg-dark-surface-container text-dark-on-surface-variant hover:text-dark-on-surface font-body text-label-md';
+          });
+          rows.forEach((r) => { r.hidden = !(p === 'all' || r.dataset.platform === p); });
+        });
+      });
+
+      rows.forEach((row) => {
+        row.addEventListener('click', () => {
+          rows.forEach((r) => {
+            r.className = r === row
+              ? 'split-row w-full text-left p-gutter-md rounded-lg bg-dark-surface-variant text-dark-on-surface flex items-center justify-between gap-4 transition-colors duration-state-change ease-state-change'
+              : 'split-row w-full text-left p-gutter-md rounded-lg bg-dark-surface-container-low hover:bg-dark-surface-container text-dark-on-surface flex items-center justify-between gap-4 transition-colors duration-state-change ease-state-change';
+          });
+          inspName.textContent = row.dataset.appName;
+          inspMeta.textContent = row.dataset.appMeta;
+          inspBundle.textContent = row.dataset.appBundle;
+          inspNotes.textContent = row.dataset.appNotes;
+          inspCta.textContent = row.dataset.appCta;
+          inspCta.dataset.actionToast = `Starting ${row.dataset.appName}...`;
+        });
+      });
+
+      const toast = document.getElementById('action-toast');
+      const toastText = document.getElementById('action-toast-text');
+      let timer = null;
+      document.querySelectorAll('.action-trigger').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          toastText.textContent = btn.dataset.actionToast;
+          toast.hidden = false;
+          clearTimeout(timer);
+          timer = setTimeout(() => { toast.hidden = true; }, 3000);
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>
