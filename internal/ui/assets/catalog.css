@@ -3,7 +3,10 @@ body { padding-bottom: 96px; }
 .workspace { display: grid; align-items: start; gap: 24px; padding-block: 24px; }
 .applications, .inspector { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .applications-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.applications-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
 .applications-heading h1 { font: 700 28px/34px var(--heading); letter-spacing: -.5px; }
+.sample-label { color: var(--muted); font-size: 12px; }
+.sample-data { filter: grayscale(1); }
 .filters { display: flex; gap: 6px; }
 .chip { padding: 6px 12px; border-radius: 9999px; background: var(--surface-panel); color: var(--muted); }
 .chip[aria-pressed="true"], .selected .app-icon { background: var(--primary); color: var(--on-primary); }

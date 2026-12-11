@@ -3,7 +3,7 @@ package pages
 import "parcel/internal/ui"
 
 templ inspector(app application) {
-	<aside class="inspector" aria-labelledby="inspector-name">
+	<aside class={ "inspector", templ.KV("sample-data", app.sample) } aria-labelledby="inspector-name">
 		<header class="inspector-heading">
 			<p class="eyebrow">SELECTED APPLICATION</p>
 			<h2 id="inspector-name">{ app.name }</h2>
