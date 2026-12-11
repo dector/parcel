@@ -1,0 +1,54 @@
+:root {
+  color-scheme: dark;
+  --surface: #1f1d1a;
+  --surface-lowest: #181614;
+  --surface-low: #272420;
+  --surface-panel: #302c27;
+  --surface-high: #3a352f;
+  --surface-selected: #443c34;
+  --text: #f4efea;
+  --muted: #cfc6bc;
+  --primary: #fdba74;
+  --on-primary: #3d1e00;
+  --heading: "Space Grotesk", sans-serif;
+  --mono: "Space Mono", monospace;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--surface);
+  color: var(--text);
+  font: 400 14px/20px "Geist", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: inherit; text-decoration: none; }
+h1, h2, h3, p { margin: 0; }
+button { border: 0; font: inherit; }
+
+.frame { width: 100%; max-width: 1280px; margin-inline: auto; padding-inline: 24px; }
+.app-bar { background: var(--surface-low); }
+.app-bar-inner, .app-bar-start, .brand, .navigation, .upload {
+  display: flex;
+  align-items: center;
+}
+.app-bar-inner { height: 64px; justify-content: space-between; gap: 24px; }
+.app-bar-start { gap: 24px; }
+.brand { gap: 10px; font: 600 20px/26px var(--heading); letter-spacing: -.25px; }
+.brand-icon { display: grid; flex: none; place-items: center; }
+.brand-icon { width: 36px; height: 36px; border-radius: 50%; }
+.navigation { display: none; gap: 8px; color: var(--muted); }
+.navigation > * { padding: 6px 16px; border-radius: 9999px; font: 500 14px/18px "Geist", sans-serif; }
+.navigation [aria-current="page"] { background: var(--surface-selected); color: var(--primary); }
+.primary, .brand-icon {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.primary { border-radius: 9999px; font: 500 14px/18px "Geist", sans-serif; }
+.upload { gap: 8px; padding: 8px 16px; white-space: nowrap; }
+.icon { display: block; flex: none; }
+
+@media (min-width: 768px) {
+  .navigation { display: flex; }
+}

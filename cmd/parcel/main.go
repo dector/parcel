@@ -9,6 +9,7 @@ import (
 	"github.com/a-h/templ"
 
 	"parcel/internal/pages"
+	"parcel/internal/ui/assets"
 )
 
 func main() {
@@ -19,7 +20,7 @@ func main() {
 
 	mux := http.NewServeMux()
 	mux.Handle("GET /{$}", templ.Handler(pages.Catalog()))
-	mux.Handle("GET /assets/catalog.css", pages.CatalogStyles())
+	mux.Handle("GET /assets/{name}", assets.Handler())
 
 	server := &http.Server{
 		Addr:              "localhost:" + port,

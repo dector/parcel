@@ -1,0 +1,40 @@
+package pages
+
+import (
+	"strconv"
+
+	"parcel/internal/ui"
+)
+
+templ applicationList(apps []application, selected int) {
+	<section class="applications" aria-labelledby="applications-heading">
+		<div class="applications-heading">
+			<h1 id="applications-heading">Applications</h1>
+			<div class="filters" role="group" aria-label="Platform">
+				for _, platform := range []string{"All", "Android", "iOS", "Web"} {
+					<button class="chip" type="button" aria-pressed={ strconv.FormatBool(platform == "All") } disabled>{ platform }</button>
+				}
+			</div>
+		</div>
+		<ul class="app-list">
+			for i, app := range apps {
+				@applicationRow(app, i == selected)
+			}
+		</ul>
+	</section>
+}
+
+templ applicationRow(app application, selected bool) {
+	<li class={ "app-row", templ.KV("selected", selected) }>
+		<div class="app-row-start">
+			<div class="app-icon">
+				@ui.Icon(app.icon)
+			</div>
+			<div>
+				<p class="app-name">{ app.name }</p>
+				<p class="meta">{ app.version } · { app.platform } · { app.updated }</p>
+			</div>
+		</div>
+		<span class={ "channel", templ.KV("beta", app.channel == "Beta"), templ.KV("nightly", app.channel == "Nightly") }>{ app.channel }</span>
+	</li>
+}

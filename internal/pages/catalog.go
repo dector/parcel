@@ -1,20 +1,5 @@
 package pages
 
-import (
-	_ "embed"
-	"net/http"
-)
-
-//go:embed catalog.css
-var catalogCSS string
-
-func CatalogStyles() http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "text/css; charset=utf-8")
-		_, _ = w.Write([]byte(catalogCSS))
-	})
-}
-
 // UNREVIEWED: application is a mock view model, not an agreed domain model.
 type application struct {
 	name, icon, version, platform, updated, channel string

@@ -1,0 +1,15 @@
+package ui
+
+templ Icon(name string) {
+	if path := iconPaths[name]; path != "" {
+		<svg class="icon" aria-hidden="true" width="16" height="16" viewBox="0 -960 960 960" fill="currentColor">
+			<path d={ path }></path>
+		</svg>
+	}
+}
+
+templ PrimaryButton(class string, disabled bool) {
+	<button class={ "primary", class } type="button" disabled?={ disabled }>
+		{ children... }
+	</button>
+}

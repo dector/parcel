@@ -1,0 +1,44 @@
+package ui
+
+type navItem struct {
+	label string
+	href  string
+}
+
+var primaryNav = []navItem{
+	{label: "Catalog", href: "/#catalog"},
+	{label: "Releases"},
+	{label: "Signing"},
+}
+
+templ appHeader(activePage string) {
+	<header class="app-bar">
+		<div class="app-bar-inner frame">
+			<div class="app-bar-start">
+				<a class="brand" href="/">
+					<span class="brand-icon">@Icon("deployed_code")
+</span>
+					Parcel
+				</a>
+				<nav class="navigation" aria-label="Primary navigation">
+					for _, item := range primaryNav {
+						if item.href != "" {
+							<a
+								href={ templ.URL(item.href) }
+								if item.label == activePage {
+									aria-current="page"
+								}
+							>{ item.label }</a>
+						} else {
+							<span aria-disabled="true">{ item.label }</span>
+						}
+					}
+				</nav>
+			</div>
+			@PrimaryButton("upload", true) {
+				@Icon("upload")
+				Upload Build
+			}
+		</div>
+	</header>
+}
