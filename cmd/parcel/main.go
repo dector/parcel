@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"log"
 	"net/http"
 	"os"
@@ -9,10 +10,23 @@ import (
 	"github.com/a-h/templ"
 
 	"parcel/internal/pages"
+	"parcel/internal/store"
 	"parcel/internal/ui/assets"
 )
 
 func main() {
+	if err := run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func run() error {
+	db, err := store.Open(context.Background(), "data/data.db")
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = "8080"
@@ -28,5 +42,5 @@ func main() {
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	log.Printf("Parcel listening on http://%s", server.Addr)
-	log.Fatal(server.ListenAndServe())
+	return server.ListenAndServe()
 }
