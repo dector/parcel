@@ -1,0 +1,24 @@
+.application-page { display: grid; max-width: 720px; gap: 20px; padding-block: 24px; }
+.application-page h1 { font: 700 28px/34px var(--heading); overflow-wrap: anywhere; }
+.application-page h2 { font: 600 18px/24px var(--heading); }
+.application-back { justify-self: start; color: var(--muted); text-decoration: underline; }
+.application-title { display: flex; align-items: center; gap: 12px; }
+.application-avatar { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: 16px; background: var(--primary); color: var(--on-primary); }
+.application-panel { display: grid; gap: 12px; padding: 20px; border-radius: 16px; background: var(--surface-low); }
+.application-form { gap: 8px; }
+.application-form label:not(:first-child) { margin-top: 8px; }
+.application-form label > span, .application-hint, .application-records code { color: var(--muted); }
+.application-form input {
+  width: 100%;
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--surface-high);
+  border-radius: 8px;
+  background: var(--surface-lowest);
+  color: var(--text);
+  font: inherit;
+}
+.application-error { padding: 8px 12px; border-radius: 8px; background: #7c2d12; color: #ffedd5; }
+.application-submit { justify-self: start; margin-top: 8px; padding: 10px 16px; cursor: pointer; }
+.application-records { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.application-records > li { display: grid; gap: 4px; padding: 10px 12px; border-radius: 8px; background: var(--surface-panel); overflow-wrap: anywhere; }

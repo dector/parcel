@@ -1,0 +1,108 @@
+package pages
+
+import (
+	"database/sql"
+	"errors"
+	"log"
+	"net/http"
+	"net/url"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/a-h/templ"
+
+	"parcel/internal/store"
+)
+
+type applicationForm struct {
+	Name, PackageID, PackageLabel string
+	Error                         string
+}
+
+var androidPackageID = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$`)
+
+func RegisterApplicationRoutes(mux *http.ServeMux, db *sql.DB) {
+	mux.Handle("GET /{$}", catalogHandler(db))
+	mux.Handle("GET /new", templ.Handler(newApplication(applicationForm{})))
+	mux.Handle("POST /new", http.NewCrossOriginProtection().Handler(createApplicationHandler(db)))
+	mux.Handle("GET /apps/{uid}", applicationDetailHandler(db))
+}
+
+func catalogHandler(db *sql.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		apps, err := store.ListCatalogApplications(r.Context(), db)
+		if err != nil {
+			log.Printf("load catalog: %v", err)
+			http.Error(w, "Could not load the catalog.", http.StatusInternalServerError)
+			return
+		}
+		templ.Handler(Catalog(apps)).ServeHTTP(w, r)
+	}
+}
+
+func applicationPath(uid string) string {
+	return "/apps/" + url.PathEscape(uid)
+}
+
+func createApplicationHandler(db *sql.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		r.Body = http.MaxBytesReader(w, r.Body, 16<<10)
+		if err := r.ParseForm(); err != nil {
+			http.Error(w, "Could not read the application form.", http.StatusBadRequest)
+			return
+		}
+
+		form := applicationForm{
+			Name:         strings.TrimSpace(r.PostForm.Get("name")),
+			PackageID:    strings.TrimSpace(r.PostForm.Get("package_id")),
+			PackageLabel: strings.TrimSpace(r.PostForm.Get("package_label")),
+		}
+		status := http.StatusUnprocessableEntity
+		switch {
+		case form.Name == "":
+			form.Error = "Enter an application name."
+		case form.PackageID != "" && !androidPackageID.MatchString(form.PackageID):
+			form.Error = "Enter a valid Android package ID, such as com.example.app."
+		default:
+			uid, err := store.CreateApplication(r.Context(), db, form.Name, form.PackageID, form.PackageLabel)
+			if err == nil {
+				http.Redirect(w, r, applicationPath(uid), http.StatusSeeOther)
+				return
+			}
+			if errors.Is(err, store.ErrPackageExists) {
+				status = http.StatusConflict
+				form.Error = "That Android package ID already belongs to an application."
+			} else {
+				log.Printf("create application: %v", err)
+				status = http.StatusInternalServerError
+				form.Error = "Could not save the application. Try again."
+			}
+		}
+		templ.Handler(newApplication(form), templ.WithStatus(status)).ServeHTTP(w, r)
+	}
+}
+
+func applicationDetailHandler(db *sql.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		app, err := store.FindApplication(r.Context(), db, r.PathValue("uid"))
+		if errors.Is(err, sql.ErrNoRows) {
+			http.NotFound(w, r)
+			return
+		}
+		if err != nil {
+			log.Printf("load application: %v", err)
+			http.Error(w, "Could not load the application.", http.StatusInternalServerError)
+			return
+		}
+		templ.Handler(applicationDetail(app)).ServeHTTP(w, r)
+	}
+}
+
+func formatApplicationDate(value string) string {
+	date, err := time.Parse(time.RFC3339, value)
+	if err != nil {
+		return value
+	}
+	return date.UTC().Format("2 Jan 2006, 15:04 UTC")
+}

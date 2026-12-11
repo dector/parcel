@@ -1,15 +1,19 @@
 package pages
 
-import "parcel/internal/ui"
+import (
+	"parcel/internal/store"
+	"parcel/internal/ui"
+)
 
-templ Catalog() {
+templ Catalog(apps []store.CatalogApplication) {
 	{{ const selected = 0 }}
 	@ui.AppLayout("Parcel", "Catalog", "/assets/catalog.css") {
 		<main class="workspace frame" id="catalog">
-			@applicationList(mockApplications, selected)
+			@applicationList(apps, mockApplications, selected)
 			if selected < len(mockApplications) {
 				@inspector(mockApplications[selected])
 			}
 		</main>
+		<script src="/assets/catalog.js" defer></script>
 	}
 }

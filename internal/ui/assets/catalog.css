@@ -3,12 +3,28 @@ body { padding-bottom: 96px; }
 .workspace { display: grid; align-items: start; gap: 24px; padding-block: 24px; }
 .applications, .inspector { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .applications-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-.applications-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
 .applications-heading h1 { font: 700 28px/34px var(--heading); letter-spacing: -.5px; }
-.sample-label { color: var(--muted); font-size: 12px; }
 .sample-data { filter: grayscale(1); }
-.filters { display: flex; gap: 6px; }
+.catalog-controls, .filters { display: flex; gap: 6px; }
+.filters { flex-wrap: wrap; }
 .chip { padding: 6px 12px; border-radius: 9999px; background: var(--surface-panel); color: var(--muted); }
+.catalog-actions { position: relative; flex: none; }
+.catalog-actions summary { display: block; padding-inline: 8px; cursor: pointer; list-style: none; }
+.catalog-actions summary::-webkit-details-marker { display: none; }
+.catalog-actions[open] summary, .catalog-actions summary:hover { background: var(--surface-high); }
+.catalog-actions-dropdown {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: calc(100% + 6px);
+  inset-inline-end: 0;
+  min-width: 120px;
+  padding: 4px;
+  border: 1px solid var(--surface-high);
+  border-radius: 12px;
+  background: var(--surface-panel);
+}
+.catalog-actions-dropdown a { display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 8px; }
+.catalog-actions-dropdown a:hover, .catalog-actions-dropdown a:focus-visible { background: var(--surface-high); }
 .chip[aria-pressed="true"], .selected .app-icon { background: var(--primary); color: var(--on-primary); }
 .chip, .notes h3 { font: 500 12px/16px "Geist", sans-serif; letter-spacing: .1px; }
 .app-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
@@ -20,7 +36,8 @@ body { padding-bottom: 96px; }
   border-radius: 16px;
   background: var(--surface-low);
 }
-.app-row.selected { background: var(--surface-selected); }
+.app-row.selected, .stored-app:hover, .stored-app:focus-visible { background: var(--surface-selected); }
+.stored-app { overflow-wrap: anywhere; }
 .app-row-start { min-width: 0; gap: 14px; }
 .app-icon {
   display: grid;

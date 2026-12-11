@@ -1,0 +1,80 @@
+package pages
+
+import (
+	"parcel/internal/store"
+	"parcel/internal/ui"
+)
+
+templ applicationLayout(title string) {
+	@ui.AppLayout(title, "", "/assets/application.css") {
+		<main class="frame application-page">
+			<a class="application-back" href="/">Back to Catalog</a>
+			{ children... }
+		</main>
+	}
+}
+
+templ newApplication(form applicationForm) {
+	@applicationLayout("New application · Parcel") {
+		<h1>New application</h1>
+		<form class="application-panel application-form" action="/new" method="post">
+			if form.Error != "" {
+				<p class="application-error" role="alert">{ form.Error }</p>
+			}
+			<label for="app-name">Application name</label>
+			<input id="app-name" name="name" type="text" value={ form.Name } required/>
+			<label for="package-id">Android package ID <span>(optional)</span></label>
+			<input id="package-id" name="package_id" type="text" value={ form.PackageID } placeholder="com.example.app" autocapitalize="none" spellcheck="false" aria-describedby="package-id-hint"/>
+			<p class="application-hint" id="package-id-hint">Leave blank to add the package later.</p>
+			<label for="package-label">Package label <span>(optional)</span></label>
+			<input id="package-label" name="package_label" type="text" value={ form.PackageLabel } placeholder="QA, Staging, or Production" aria-describedby="package-label-hint"/>
+			<p class="application-hint" id="package-label-hint">Only used if you enter a package ID.</p>
+			<button class="primary application-submit" type="submit">Create application</button>
+		</form>
+	}
+}
+
+templ applicationDetail(app store.ApplicationDetails) {
+	@applicationLayout(app.Name + " · Parcel") {
+		<header class="application-title">
+			<span class="application-avatar">@ui.Icon("deployed_code")
+</span>
+			<div>
+				<h1>{ app.Name }</h1>
+				<p class="application-hint">Created <time datetime={ app.CreatedAt }>{ formatApplicationDate(app.CreatedAt) }</time></p>
+			</div>
+		</header>
+		<section class="application-panel" aria-labelledby="packages-heading">
+			<h2 id="packages-heading">Android packages</h2>
+			if len(app.Packages) == 0 {
+				<p class="application-hint">No package configured yet.</p>
+			} else {
+				<ul class="application-records">
+					for _, pkg := range app.Packages {
+						<li>
+							<strong>{ pkg.Name }</strong>
+							if pkg.Name != pkg.PackageID {
+								<code>{ pkg.PackageID }</code>
+							}
+						</li>
+					}
+				</ul>
+			}
+		</section>
+		<section class="application-panel" aria-labelledby="uploads-heading">
+			<h2 id="uploads-heading">Recent uploads</h2>
+			if len(app.RecentUploads) == 0 {
+				<p class="application-hint">No uploads yet.</p>
+			} else {
+				<ul class="application-records">
+					for _, upload := range app.RecentUploads {
+						<li>
+							<strong>{ upload.Filename }</strong>
+							<time class="application-hint" datetime={ upload.UploadedAt }>{ formatApplicationDate(upload.UploadedAt) }</time>
+						</li>
+					}
+				</ul>
+			}
+		</section>
+	}
+}

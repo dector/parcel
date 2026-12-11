@@ -7,8 +7,6 @@ import (
 	"os"
 	"time"
 
-	"github.com/a-h/templ"
-
 	"parcel/internal/pages"
 	"parcel/internal/store"
 	"parcel/internal/ui/assets"
@@ -33,7 +31,7 @@ func run() error {
 	}
 
 	mux := http.NewServeMux()
-	mux.Handle("GET /{$}", templ.Handler(pages.Catalog()))
+	pages.RegisterApplicationRoutes(mux, db)
 	mux.Handle("GET /assets/{name}", assets.Handler())
 
 	server := &http.Server{

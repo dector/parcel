@@ -5,9 +5,9 @@ import (
 	"net/http"
 )
 
-//go:embed *.css
-var styles embed.FS
+//go:embed *.css *.js
+var files embed.FS
 
 func Handler() http.Handler {
-	return http.StripPrefix("/assets/", http.FileServerFS(styles))
+	return http.StripPrefix("/assets/", http.FileServerFS(files))
 }
