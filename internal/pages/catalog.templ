@@ -1,0 +1,120 @@
+package pages
+
+import "strconv"
+
+templ Catalog() {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<title>Parcel</title>
+			<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Space+Grotesk:wght@600;700&family=Space+Mono:wght@400;700&display=swap"/>
+			<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block"/>
+			<link rel="stylesheet" href="/assets/catalog.css"/>
+		</head>
+		<body>
+			@catalogHeader()
+			<main class="workspace frame" id="catalog">
+				<section class="applications" aria-labelledby="applications-heading">
+					<div class="applications-heading">
+						<h1 id="applications-heading">Applications</h1>
+						<div class="filters" role="group" aria-label="Platform">
+							for _, platform := range []string{"All", "Android", "iOS", "Web"} {
+								<button class="chip" type="button" aria-pressed={ strconv.FormatBool(platform == "All") } disabled>{ platform }</button>
+							}
+						</div>
+					</div>
+					<ul class="app-list">
+						for i, app := range mockApplications {
+							@applicationRow(app, i == 0)
+						}
+					</ul>
+				</section>
+				@inspector(mockApplications[0])
+			</main>
+		</body>
+	</html>
+}
+
+templ catalogHeader() {
+	<header class="app-bar">
+		<div class="app-bar-inner frame">
+			<div class="app-bar-start">
+				<a class="brand" href="/">
+					<span class="brand-icon">@icon("deployed_code")</span>
+					Parcel
+				</a>
+				<nav class="navigation" aria-label="Primary navigation">
+					<a href="#catalog" aria-current="page">Catalog</a>
+					<span aria-disabled="true">Releases</span>
+					<span aria-disabled="true">Signing</span>
+				</nav>
+			</div>
+			<button class="primary upload" type="button" disabled>@icon("upload") Upload Build</button>
+		</div>
+	</header>
+}
+
+templ applicationRow(app application, selected bool) {
+	<li class={ "app-row", templ.KV("selected", selected) }>
+		<div class="app-row-start">
+			<div class="app-icon">@icon(app.icon)</div>
+			<div>
+				<p class="app-name">{ app.name }</p>
+				<p class="meta">{ app.version } · { app.platform } · { app.updated }</p>
+			</div>
+		</div>
+		<span class={ "channel", templ.KV("beta", app.channel == "Beta"), templ.KV("nightly", app.channel == "Nightly") }>{ app.channel }</span>
+	</li>
+}
+
+templ inspector(app application) {
+	<aside class="inspector" aria-labelledby="inspector-name">
+		<header class="inspector-heading">
+			<p class="eyebrow">SELECTED APPLICATION</p>
+			<h2 id="inspector-name">{ app.name }</h2>
+			<p class="meta">{ app.version } · { app.buildDetails }</p>
+		</header>
+		<div class="inspector-panel bundle">
+			@mockQRCode()
+			<span class="meta">{ app.bundle }</span>
+		</div>
+		<div class="inspector-panel notes">
+			<h3>Release Notes</h3>
+			<p>{ app.releaseNotes }</p>
+		</div>
+		<button class="primary install" type="button" disabled>{ app.action }</button>
+	</aside>
+}
+
+templ icon(name string) {
+	<span class="material-symbols-outlined" aria-hidden="true">{ name }</span>
+}
+
+templ mockQRCode() {
+	<svg class="mock-qr" width="136" height="136" viewBox="0 0 24 24" role="img" aria-label="Placeholder QR code">
+		<g fill="currentColor">
+			<rect x="1" y="1" width="6" height="6"></rect>
+			<rect x="17" y="1" width="6" height="6"></rect>
+			<rect x="1" y="17" width="6" height="6"></rect>
+			<rect x="9" y="2" width="2" height="2"></rect>
+			<rect x="13" y="2" width="2" height="4"></rect>
+			<rect x="8" y="10" width="6" height="4"></rect>
+			<rect x="16" y="9" width="4" height="2"></rect>
+			<rect x="18" y="13" width="4" height="4"></rect>
+			<rect x="9" y="16" width="2" height="4"></rect>
+			<rect x="15" y="20" width="6" height="2"></rect>
+		</g>
+		<g fill="#fff">
+			<rect x="2" y="2" width="4" height="4"></rect>
+			<rect x="18" y="2" width="4" height="4"></rect>
+			<rect x="2" y="18" width="4" height="4"></rect>
+		</g>
+		<g fill="currentColor">
+			<rect x="3" y="3" width="2" height="2"></rect>
+			<rect x="19" y="3" width="2" height="2"></rect>
+			<rect x="3" y="19" width="2" height="2"></rect>
+		</g>
+	</svg>
+}

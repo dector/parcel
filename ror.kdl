@@ -1,0 +1,43 @@
+default task=dev
+
+task dev {
+  cmd #"""
+    go tool gust \
+    -TT \
+    -e 'exec ./bin/parcel' \
+    --e.before 'ror gen && go build -o ./bin/parcel ./cmd/parcel' \
+    --exclude .jj \
+    --exclude bin \
+    --exclude.glob '*_templ.go'
+  """#
+}
+
+task gen {
+  description "Generate files"
+
+  depends {
+    on "gen:templ"
+  }
+}
+
+task gen:templ {
+  description "Build templ files"
+  cmd "go tool templ generate"
+}
+
+task fmt {
+  description "Format everything"
+
+  depends {
+    on "fmt:go"
+    on "fmt:templ"
+  }
+}
+
+task fmt:go {
+  cmd "go fmt ./..."
+}
+
+task fmt:templ {
+  cmd "go tool templ fmt"
+}
