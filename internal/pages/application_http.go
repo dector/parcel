@@ -27,6 +27,7 @@ func RegisterApplicationRoutes(mux *http.ServeMux, db *sql.DB) {
 	mux.Handle("GET /new", templ.Handler(newApplication(applicationForm{})))
 	mux.Handle("POST /new", http.NewCrossOriginProtection().Handler(createApplicationHandler(db)))
 	mux.Handle("GET /apps/{uid}", applicationDetailHandler(db))
+	registerAPKUploadRoutes(mux, db)
 }
 
 func catalogHandler(db *sql.DB) http.HandlerFunc {
@@ -95,7 +96,7 @@ func applicationDetailHandler(db *sql.DB) http.HandlerFunc {
 			http.Error(w, "Could not load the application.", http.StatusInternalServerError)
 			return
 		}
-		templ.Handler(applicationDetail(app)).ServeHTTP(w, r)
+		templ.Handler(applicationDetail(r.PathValue("uid"), app)).ServeHTTP(w, r)
 	}
 }
 

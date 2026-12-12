@@ -1,0 +1,84 @@
+package pages
+
+import (
+	"net/url"
+	"strconv"
+)
+
+templ uploadAPKForm(appUID, appName, message string) {
+	@applicationLayout("Upload APK · " + appName + " · Parcel") {
+		<a class="application-back" href={ templ.URL(applicationPath(appUID)) }>Back to application</a>
+		<div>
+			<h1>Upload APK</h1>
+			<p class="application-hint application-upload-name">{ appName }</p>
+		</div>
+		<form id="apk-upload-form" class="application-panel application-form" action={ templ.URL(applicationPath(appUID) + "/upload") } method="post" enctype="multipart/form-data">
+			<label for="apk">APK file</label>
+			<input id="apk" name="apk" type="file" accept=".apk,application/vnd.android.package-archive" aria-describedby="apk-hint" required/>
+			<p class="application-hint" id="apk-hint">Maximum file size: 150 MB. You’ll review the APK details before confirming.</p>
+			<button class="primary application-submit" type="submit">Upload and review</button>
+			<div>
+				<progress id="apk-upload-progress" max="100" aria-label="APK upload progress" hidden></progress>
+				<p id="apk-upload-status" class="application-hint" role="status"></p>
+				<p id="apk-upload-error" class="application-error" role="alert">{ message }</p>
+			</div>
+		</form>
+		<script src="/assets/upload.js" defer></script>
+	}
+}
+
+templ uploadAPKPreview(appUID, appName, token string, summary apkSummary) {
+	{{ previewPath := applicationPath(appUID) + "/upload/" + url.PathEscape(token) }}
+	@applicationLayout("Review APK · " + appName + " · Parcel") {
+		<div>
+			<h1>Review APK</h1>
+			<p class="application-hint application-upload-name">{ appName }</p>
+		</div>
+		<section class="application-panel" aria-labelledby="apk-details-heading">
+			<h2 id="apk-details-heading">APK details</h2>
+			if summary.NewPackage {
+				<p class="application-new-package"><strong>New package</strong> — Confirming will add this package to the application.</p>
+			}
+			<dl class="application-apk-details">
+				<div>
+					<dt>Filename</dt>
+					<dd>{ summary.Filename }</dd>
+				</div>
+				<div>
+					<dt>Size</dt>
+					<dd>{ strconv.FormatInt(summary.SizeBytes, 10) } bytes</dd>
+				</div>
+				<div>
+					<dt>Package ID</dt>
+					<dd><code>{ summary.PackageID }</code></dd>
+				</div>
+				<div>
+					<dt>Version name</dt>
+					<dd>
+						if summary.VersionName == "" {
+							Not available
+						} else {
+							{ summary.VersionName }
+						}
+					</dd>
+				</div>
+				<div>
+					<dt>Version code</dt>
+					<dd>{ strconv.FormatInt(summary.VersionCode, 10) }</dd>
+				</div>
+			</dl>
+			<form class="application-form application-confirm-form" action={ templ.URL(previewPath) } method="post">
+				if summary.NewPackage {
+					<label for="package-label">Package label <span>(optional)</span></label>
+					<input id="package-label" name="package_label" type="text" maxlength="120" aria-describedby="package-label-hint"/>
+					<p class="application-hint" id="package-label-hint">Leave blank to use the package ID as the label.</p>
+				}
+				<button class="primary application-action" type="submit">Confirm upload</button>
+			</form>
+			<form action={ templ.URL(previewPath + "/cancel") } method="post">
+				<button class="application-action application-cancel" type="submit">Cancel upload</button>
+			</form>
+			<p class="application-hint">Unconfirmed uploads expire after 30 minutes.</p>
+		</section>
+	}
+}

@@ -34,11 +34,12 @@ templ newApplication(form applicationForm) {
 	}
 }
 
-templ applicationDetail(app store.ApplicationDetails) {
+templ applicationDetail(uid string, app store.ApplicationDetails) {
 	@applicationLayout(app.Name + " · Parcel") {
 		<header class="application-title">
-			<span class="application-avatar">@ui.Icon("deployed_code")
-</span>
+			<span class="application-avatar">
+				@ui.Icon("deployed_code")
+			</span>
 			<div>
 				<h1>{ app.Name }</h1>
 				<p class="application-hint">Created <time datetime={ app.CreatedAt }>{ formatApplicationDate(app.CreatedAt) }</time></p>
@@ -62,7 +63,10 @@ templ applicationDetail(app store.ApplicationDetails) {
 			}
 		</section>
 		<section class="application-panel" aria-labelledby="uploads-heading">
-			<h2 id="uploads-heading">Recent uploads</h2>
+			<div class="application-section-heading">
+				<h2 id="uploads-heading">Recent uploads</h2>
+				<a class="primary application-action" href={ templ.URL(applicationPath(uid) + "/upload") }>Upload APK</a>
+			</div>
 			if len(app.RecentUploads) == 0 {
 				<p class="application-hint">No uploads yet.</p>
 			} else {

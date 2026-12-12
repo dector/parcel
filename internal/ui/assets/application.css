@@ -22,3 +22,17 @@
 .application-submit { justify-self: start; margin-top: 8px; padding: 10px 16px; cursor: pointer; }
 .application-records { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .application-records > li { display: grid; gap: 4px; padding: 10px 12px; border-radius: 8px; background: var(--surface-panel); overflow-wrap: anywhere; }
+
+.application-section-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.application-action { justify-self: start; padding: 10px 16px; cursor: pointer; }
+.application-upload-name { overflow-wrap: anywhere; }
+#apk-upload-form .application-submit:disabled { opacity: .65; cursor: wait; }
+#apk-upload-progress { width: 100%; accent-color: var(--primary); }
+#apk-upload-error:empty { padding: 0; }
+.application-new-package { padding: 8px 12px; border-inline-start: 4px solid var(--primary); background: var(--surface-panel); }
+.application-new-package strong { color: var(--primary); }
+.application-apk-details { display: grid; gap: 8px; margin: 0; }
+.application-apk-details dt { color: var(--muted); }
+.application-apk-details dd { margin: 0; overflow-wrap: anywhere; }
+.application-confirm-form { display: grid; }
+.application-cancel { border-radius: 9999px; background: var(--surface-high); color: var(--text); }
