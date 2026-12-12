@@ -7,14 +7,51 @@ import (
 	"database/sql"
 )
 
-// CreateUploadToken returns the secret once. An empty app UID grants access to all apps.
-func CreateUploadToken(ctx context.Context, db *sql.DB, appUID string) (string, error) {
-	token := "parcel_" + rand.Text()
-	hash := sha256.Sum256([]byte(token))
-	if _, err := db.ExecContext(ctx, `INSERT INTO upload_tokens (token_hash, app_uid) VALUES (?, NULLIF(?, ''))`, hash[:], appUID); err != nil {
-		return "", err
+type UploadToken struct {
+	UID, AppUID, AppName string
+}
+
+// CreateUploadToken returns the public ID and the secret once. An empty app UID grants access to all apps.
+func CreateUploadToken(ctx context.Context, db *sql.DB, appUID string) (uid, secret string, err error) {
+	secret = "parcel_" + rand.Text()
+	hash := sha256.Sum256([]byte(secret))
+	if err := db.QueryRowContext(ctx, `INSERT INTO upload_tokens (token_hash, app_uid) VALUES (?, NULLIF(?, '')) RETURNING uid`, hash[:], appUID).Scan(&uid); err != nil {
+		return "", "", err
 	}
-	return token, nil
+	return uid, secret, nil
+}
+
+const uploadTokenDetails = `
+	SELECT t.uid, COALESCE(t.app_uid, ''), COALESCE(a.name, '')
+	FROM upload_tokens t LEFT JOIN apps a ON t.app_uid = a.uid`
+
+func ListUploadTokens(ctx context.Context, db *sql.DB) ([]UploadToken, error) {
+	rows, err := db.QueryContext(ctx, uploadTokenDetails+` ORDER BY t.rowid DESC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var tokens []UploadToken
+	for rows.Next() {
+		var token UploadToken
+		if err := rows.Scan(&token.UID, &token.AppUID, &token.AppName); err != nil {
+			return nil, err
+		}
+		tokens = append(tokens, token)
+	}
+	return tokens, rows.Err()
+}
+
+func FindUploadToken(ctx context.Context, db *sql.DB, uid string) (UploadToken, error) {
+	var token UploadToken
+	err := db.QueryRowContext(ctx, uploadTokenDetails+` WHERE t.uid = ?`, uid).
+		Scan(&token.UID, &token.AppUID, &token.AppName)
+	return token, err
+}
+
+func RevokeUploadToken(ctx context.Context, db *sql.DB, uid string) error {
+	_, err := db.ExecContext(ctx, `DELETE FROM upload_tokens WHERE uid = ?`, uid)
+	return err
 }
 
 // UploadTokenScope returns the allowed app UID, or an empty string for all apps.
