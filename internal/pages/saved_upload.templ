@@ -1,0 +1,45 @@
+package pages
+
+import (
+	"strconv"
+
+	"parcel/internal/store"
+)
+
+templ savedUploadDetails(appUID string, upload store.UploadDetails) {
+	@applicationLayout("APK details · " + upload.AppName + " · Parcel") {
+		<a class="application-back" href={ templ.URL(applicationPath(appUID)) }>Back to uploads</a>
+		<div>
+			<h1>{ upload.Filename }</h1>
+			<p class="application-hint application-upload-name">{ upload.AppName }</p>
+		</div>
+		<section class="application-panel" aria-labelledby="saved-apk-heading">
+			<h2 id="saved-apk-heading">APK details</h2>
+			<dl class="application-apk-details">
+				<div>
+					<dt>Version</dt>
+					<dd>{ formatBuildVersion(upload.Version) }</dd>
+				</div>
+				if upload.PackageLabel != upload.PackageID {
+					<div>
+						<dt>Package label</dt>
+						<dd>{ upload.PackageLabel }</dd>
+					</div>
+				}
+				<div>
+					<dt>Package ID</dt>
+					<dd><code>{ upload.PackageID }</code></dd>
+				</div>
+				<div>
+					<dt>Size</dt>
+					<dd>{ strconv.FormatInt(upload.SizeBytes, 10) } bytes</dd>
+				</div>
+				<div>
+					<dt>Uploaded</dt>
+					<dd><time datetime={ upload.Version.UploadedAt }>{ formatUploadTimestamp(upload.Version.UploadedAt) }</time></dd>
+				</div>
+			</dl>
+			<a class="primary application-action" href={ templ.URL(savedUploadPath(appUID, upload.UID) + "/download") }>Download APK</a>
+		</section>
+	}
+}

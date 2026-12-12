@@ -18,7 +18,6 @@ type CatalogApplication struct {
 
 type ApplicationDetails struct {
 	Name, CreatedAt string
-	RecentVersions  []BuildVersion
 }
 
 type BuildVersion struct {
@@ -106,39 +105,5 @@ func FindApplication(ctx context.Context, db *sql.DB, uid string) (ApplicationDe
 	var app ApplicationDetails
 	err := db.QueryRowContext(ctx, `SELECT name, created_at FROM apps WHERE uid = ?`, uid).
 		Scan(&app.Name, &app.CreatedAt)
-	if err != nil {
-		return ApplicationDetails{}, err
-	}
-
-	app.RecentVersions, err = listRecentVersions(ctx, db, uid)
-	if err != nil {
-		return ApplicationDetails{}, fmt.Errorf("list recent versions: %w", err)
-	}
-	return app, nil
-}
-
-func listRecentVersions(ctx context.Context, db *sql.DB, uid string) ([]BuildVersion, error) {
-	rows, err := db.QueryContext(ctx, `
-		SELECT builds.version_code, COALESCE(builds.version_name, ''), MAX(uploads.uploaded_at)
-		FROM app_platforms
-		JOIN builds ON builds.app_platform_uid = app_platforms.uid
-		JOIN uploads ON uploads.uid = builds.upload_uid
-		WHERE app_platforms.app_uid = ?
-		GROUP BY builds.version_code, COALESCE(builds.version_name, '')
-		ORDER BY MAX(uploads.uploaded_at) DESC, MAX(uploads.rowid) DESC
-		LIMIT 10`, uid)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var versions []BuildVersion
-	for rows.Next() {
-		var version BuildVersion
-		if err := rows.Scan(&version.Code, &version.Name, &version.UploadedAt); err != nil {
-			return nil, err
-		}
-		versions = append(versions, version)
-	}
-	return versions, rows.Err()
+	return app, err
 }

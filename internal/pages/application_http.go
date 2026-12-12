@@ -28,6 +28,8 @@ func RegisterApplicationRoutes(mux *http.ServeMux, db *sql.DB) {
 	mux.Handle("GET /new", templ.Handler(newApplication(applicationForm{})))
 	mux.Handle("POST /new", http.NewCrossOriginProtection().Handler(createApplicationHandler(db)))
 	mux.Handle("GET /apps/{uid}", applicationDetailHandler(db))
+	mux.Handle("GET /apps/{uid}/uploads/{upload}", uploadDetailsHandler(db))
+	mux.Handle("GET /apps/{uid}/uploads/{upload}/download", uploadDownloadHandler(db))
 	registerAPKUploadRoutes(mux, db)
 }
 
@@ -87,7 +89,8 @@ func createApplicationHandler(db *sql.DB) http.HandlerFunc {
 
 func applicationDetailHandler(db *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		app, err := store.FindApplication(r.Context(), db, r.PathValue("uid"))
+		uid := r.PathValue("uid")
+		app, err := store.FindApplication(r.Context(), db, uid)
 		if errors.Is(err, sql.ErrNoRows) {
 			http.NotFound(w, r)
 			return
@@ -97,7 +100,18 @@ func applicationDetailHandler(db *sql.DB) http.HandlerFunc {
 			http.Error(w, "Could not load the application.", http.StatusInternalServerError)
 			return
 		}
-		templ.Handler(applicationDetail(r.PathValue("uid"), app)).ServeHTTP(w, r)
+		before := r.URL.Query().Get("before")
+		uploads, next, err := store.ListApplicationUploads(r.Context(), db, uid, before)
+		if errors.Is(err, sql.ErrNoRows) {
+			http.NotFound(w, r)
+			return
+		}
+		if err != nil {
+			log.Printf("list application uploads: %v", err)
+			http.Error(w, "Could not load application uploads.", http.StatusInternalServerError)
+			return
+		}
+		templ.Handler(applicationDetail(uid, app, uploads, before, next)).ServeHTTP(w, r)
 	}
 }
 

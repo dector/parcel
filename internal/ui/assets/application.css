@@ -36,3 +36,10 @@
 .application-apk-details dd { margin: 0; overflow-wrap: anywhere; }
 .application-confirm-form { display: grid; }
 .application-cancel { border-radius: 9999px; background: var(--surface-high); color: var(--text); }
+
+.application-uploads > li { display: flex; flex-wrap: wrap; align-items: stretch; padding: 0; }
+.application-upload-details { display: grid; flex: 1 1 200px; min-width: 0; gap: 4px; padding: 10px 12px; border-radius: 8px; }
+.application-upload-details:hover { background: var(--surface-high); }
+.application-upload-details:hover strong { text-decoration: underline; }
+.application-upload-download { align-self: center; padding: 10px 12px; color: var(--primary); text-decoration: underline; }
+.application-upload-pages { display: flex; flex-wrap: wrap; gap: 16px; }

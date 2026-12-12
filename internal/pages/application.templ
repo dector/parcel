@@ -34,7 +34,7 @@ templ newApplication(form applicationForm) {
 	}
 }
 
-templ applicationDetail(uid string, app store.ApplicationDetails) {
+templ applicationDetail(uid string, app store.ApplicationDetails, uploads []store.ApplicationUpload, before, next string) {
 	@applicationLayout(app.Name + " · Parcel") {
 		<header class="application-title">
 			<span class="application-avatar">
@@ -45,25 +45,43 @@ templ applicationDetail(uid string, app store.ApplicationDetails) {
 				<p class="application-hint">Created <time datetime={ app.CreatedAt }>{ formatApplicationDate(app.CreatedAt) }</time></p>
 			</div>
 		</header>
-		<section class="application-panel" aria-labelledby="versions-heading">
+		<section class="application-panel" aria-labelledby="uploads-heading">
 			<div class="application-section-heading">
-				<h2 id="versions-heading">Versions</h2>
+				<h2 id="uploads-heading">Uploads</h2>
 				<a class="primary application-action" href={ templ.URL(applicationPath(uid) + "/upload") }>Upload APK</a>
 			</div>
-			if len(app.RecentVersions) == 0 {
-				<p class="application-hint">No APK uploads yet.</p>
+			if len(uploads) == 0 {
+				if before == "" {
+					<p class="application-hint">No APK uploads yet.</p>
+				} else {
+					<p class="application-hint">No older uploads.</p>
+				}
 			} else {
-				<ul class="application-records">
-					for _, version := range app.RecentVersions {
+				<ul class="application-records application-uploads">
+					for _, upload := range uploads {
+						{{ detailsPath := savedUploadPath(uid, upload.UID) }}
 						<li>
-							<strong>{ formatBuildVersion(version) }</strong>
-							<span class="application-hint">
-								{ "Uploaded " }
-								@uploadAge(version.UploadedAt)
-							</span>
+							<a class="application-upload-details" href={ templ.URL(detailsPath) }>
+								<strong>{ upload.Filename }</strong>
+								<span class="application-hint">
+									{ formatBuildVersion(upload.Version) + " · " }
+									@uploadAge(upload.Version.UploadedAt)
+								</span>
+							</a>
+							<a class="application-upload-download" href={ templ.URL(detailsPath + "/download") } aria-label={ "Download APK: " + upload.Filename }>Download APK</a>
 						</li>
 					}
 				</ul>
+			}
+			if before != "" || next != "" {
+				<nav class="application-upload-pages" aria-label="Upload pages">
+					if before != "" {
+						<a class="application-back" href={ templ.URL(applicationPath(uid)) }>Newest uploads</a>
+					}
+					if next != "" {
+						<a class="application-back" href={ templ.URL(uploadsBeforePath(uid, next)) }>Older uploads</a>
+					}
+				</nav>
 			}
 		</section>
 	}

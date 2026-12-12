@@ -21,6 +21,7 @@ import (
 )
 
 const (
+	apkStorageRoot     = "data/uploads"
 	maxAPKSize         = 150_000_000
 	pendingAPKLifetime = 30 * time.Minute
 )
@@ -151,7 +152,7 @@ func saveAPK(ctx context.Context, db *sql.DB, staged *pendingAPK, label string) 
 	if err != nil {
 		return err
 	}
-	dir := filepath.Join("data", "uploads", staged.appUID, "apk")
+	dir := filepath.Join(apkStorageRoot, staged.appUID, "apk")
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return err
 	}
