@@ -8,6 +8,7 @@ task dev {
     --e.before 'ror gen && go build -o ./bin/parcel ./cmd/parcel' \
     --exclude .jj \
     --exclude bin \
+    --exclude data \
     --exclude.glob '*_templ.go'
   """#
 }
