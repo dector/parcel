@@ -46,7 +46,8 @@ templ uploadAPKPreview(appUID, appName, token string, summary apkSummary) {
 				</div>
 				<div>
 					<dt>Size</dt>
-					<dd>{ strconv.FormatInt(summary.SizeBytes, 10) } bytes</dd>
+					<dd>@apkSizeLabel(summary.SizeBytes)
+</dd>
 				</div>
 				<div>
 					<dt>Package ID</dt>
@@ -81,4 +82,8 @@ templ uploadAPKPreview(appUID, appName, token string, summary apkSummary) {
 			<p class="application-hint">Unconfirmed uploads expire after 30 minutes.</p>
 		</section>
 	}
+}
+
+templ apkSizeLabel(sizeBytes int64) {
+	<span title={ strconv.FormatInt(sizeBytes, 10) + " bytes" }>{ formatAPKSize(sizeBytes) }</span>
 }

@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"strings"
@@ -174,6 +175,21 @@ func (u *apkUploads) findApp(w http.ResponseWriter, r *http.Request) (store.Appl
 		http.Error(w, "Could not load the application.", http.StatusInternalServerError)
 	}
 	return app, err == nil
+}
+
+func formatAPKSize(sizeBytes int64) string {
+	const kb, mb = 1_000, 1_000_000
+	if sizeBytes < kb {
+		return fmt.Sprintf("%d B", sizeBytes)
+	}
+
+	unit, divisor := "KB", float64(kb)
+	// Use MB if rounding to one decimal place would otherwise show 1000 KB.
+	if sizeBytes >= mb-kb/20 {
+		unit, divisor = "MB", float64(mb)
+	}
+	amount := fmt.Sprintf("%.1f", float64(sizeBytes)/divisor)
+	return strings.TrimSuffix(amount, ".0") + " " + unit
 }
 
 func privateUploadResponse(w http.ResponseWriter) {

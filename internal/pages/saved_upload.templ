@@ -1,10 +1,6 @@
 package pages
 
-import (
-	"strconv"
-
-	"parcel/internal/store"
-)
+import "parcel/internal/store"
 
 templ savedUploadDetails(appUID string, upload store.UploadDetails) {
 	@applicationLayout("APK details · " + upload.AppName + " · Parcel") {
@@ -32,7 +28,8 @@ templ savedUploadDetails(appUID string, upload store.UploadDetails) {
 				</div>
 				<div>
 					<dt>Size</dt>
-					<dd>{ strconv.FormatInt(upload.SizeBytes, 10) } bytes</dd>
+					<dd>@apkSizeLabel(upload.SizeBytes)
+</dd>
 				</div>
 				<div>
 					<dt>Uploaded</dt>
