@@ -9,6 +9,7 @@ tool (
 
 require (
 	github.com/a-h/templ v0.3.920
+	github.com/detector/go-android-libs v0.0.0-20261212112628-8e84b4b438ed
 	github.com/google/uuid v1.6.0
 	github.com/matoous/go-nanoid/v2 v2.1.0
 	modernc.org/sqlite v1.59.0
@@ -41,3 +42,6 @@ require (
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.12.1 // indirect
 )
+
+// Upstream declares "detector" in go.mod but is hosted under "dector".
+replace github.com/detector/go-android-libs => github.com/dector/go-android-libs v0.0.0-20261212112628-8e84b4b438ed

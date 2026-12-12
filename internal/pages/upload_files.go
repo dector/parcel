@@ -15,7 +15,8 @@ import (
 	"sync"
 	"time"
 
-	"parcel/internal/apk"
+	"github.com/detector/go-android-libs/apk"
+
 	"parcel/internal/ids"
 	"parcel/internal/store"
 )

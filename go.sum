@@ -12,6 +12,8 @@ github.com/coder/websocket v1.8.13 h1:f3QZdXy7uGVz+4uCJy2nTZyM0yTBj8yANEHhqlXZ9F
 github.com/coder/websocket v1.8.13/go.mod h1:LNVeNrXQZfe5qhS9ALED3uA+l5pPqvwXg3CKoDBB2gs=
 github.com/davecgh/go-spew v1.1.1 h1:vj9j/u1bqnvCEfJOwUhtlOARqs3+rkHYY13jYWTU97c=
 github.com/davecgh/go-spew v1.1.1/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
+github.com/dector/go-android-libs v0.0.0-20261212112628-8e84b4b438ed h1:p0pFJwVuDF3L96oVB+F3C+AI8FWx+/Mmi2SJs2KTJw4=
+github.com/dector/go-android-libs v0.0.0-20261212112628-8e84b4b438ed/go.mod h1:sYu6JvqdcJB6L26q4G+25vffu//cjbGZMaZIWqsMq1Q=
 github.com/dector/gust v0.0.0-20261013133243-24a644c007ca h1:QJ7+YHwt3Pz5DjHIWRevPF1WACelFy8q1QhMadXrKm4=
 github.com/dector/gust v0.0.0-20261013133243-24a644c007ca/go.mod h1:glbdyOz1UI8z+hpa+zw8J0u6Vyrb7G8DYavEPsFaoIY=
 github.com/dector/nettw v0.1.1 h1:1MytuOXz+4tEh66/X7UcQpLzc0ARYw15IRDcheEUsUQ=
