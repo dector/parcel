@@ -12,23 +12,18 @@ import (
 var ErrPackageExists = errors.New("Android package ID is already registered")
 
 type CatalogApplication struct {
-	UID, Name    string
-	PackageCount int
-	PackageID    string // Shown in the catalog when the app has one package.
+	UID, Name     string
+	LatestVersion BuildVersion
 }
 
 type ApplicationDetails struct {
 	Name, CreatedAt string
-	Packages        []AndroidPackage
-	RecentUploads   []RecentUpload
+	RecentVersions  []BuildVersion
 }
 
-type AndroidPackage struct {
-	Name, PackageID string
-}
-
-type RecentUpload struct {
-	Filename, UploadedAt string
+type BuildVersion struct {
+	Code             int64
+	Name, UploadedAt string
 }
 
 // CreateApplication saves an app and, if provided, its first Android package together.
@@ -78,10 +73,18 @@ func CreateApplication(ctx context.Context, db *sql.DB, name, packageID, label s
 
 func ListCatalogApplications(ctx context.Context, db *sql.DB) ([]CatalogApplication, error) {
 	rows, err := db.QueryContext(ctx, `
-		SELECT apps.uid, apps.name, COUNT(app_platforms.uid), COALESCE(MIN(app_platforms.package_id), '')
+		SELECT apps.uid, apps.name, COALESCE(builds.version_code, 0),
+		       COALESCE(builds.version_name, ''), COALESCE(uploads.uploaded_at, '')
 		FROM apps
-		LEFT JOIN app_platforms ON app_platforms.app_uid = apps.uid AND app_platforms.platform = 'android'
-		GROUP BY apps.uid
+		LEFT JOIN builds ON builds.uid = (
+			SELECT b.uid FROM app_platforms p
+			JOIN builds b ON b.app_platform_uid = p.uid
+			JOIN uploads u ON u.uid = b.upload_uid
+			WHERE p.app_uid = apps.uid
+			ORDER BY u.uploaded_at DESC, u.rowid DESC
+			LIMIT 1
+		)
+		LEFT JOIN uploads ON uploads.uid = builds.upload_uid
 		ORDER BY apps.created_at DESC, apps.uid DESC`)
 	if err != nil {
 		return nil, err
@@ -91,7 +94,7 @@ func ListCatalogApplications(ctx context.Context, db *sql.DB) ([]CatalogApplicat
 	var apps []CatalogApplication
 	for rows.Next() {
 		var app CatalogApplication
-		if err := rows.Scan(&app.UID, &app.Name, &app.PackageCount, &app.PackageID); err != nil {
+		if err := rows.Scan(&app.UID, &app.Name, &app.LatestVersion.Code, &app.LatestVersion.Name, &app.LatestVersion.UploadedAt); err != nil {
 			return nil, err
 		}
 		apps = append(apps, app)
@@ -107,59 +110,35 @@ func FindApplication(ctx context.Context, db *sql.DB, uid string) (ApplicationDe
 		return ApplicationDetails{}, err
 	}
 
-	app.Packages, err = listPackages(ctx, db, uid)
+	app.RecentVersions, err = listRecentVersions(ctx, db, uid)
 	if err != nil {
-		return ApplicationDetails{}, fmt.Errorf("list Android packages: %w", err)
-	}
-	app.RecentUploads, err = listRecentUploads(ctx, db, uid)
-	if err != nil {
-		return ApplicationDetails{}, fmt.Errorf("list recent uploads: %w", err)
+		return ApplicationDetails{}, fmt.Errorf("list recent versions: %w", err)
 	}
 	return app, nil
 }
 
-func listPackages(ctx context.Context, db *sql.DB, uid string) ([]AndroidPackage, error) {
+func listRecentVersions(ctx context.Context, db *sql.DB, uid string) ([]BuildVersion, error) {
 	rows, err := db.QueryContext(ctx, `
-		SELECT name, package_id FROM app_platforms
-		WHERE app_uid = ? AND platform = 'android'
-		ORDER BY name, package_id`, uid)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var packages []AndroidPackage
-	for rows.Next() {
-		var pkg AndroidPackage
-		if err := rows.Scan(&pkg.Name, &pkg.PackageID); err != nil {
-			return nil, err
-		}
-		packages = append(packages, pkg)
-	}
-	return packages, rows.Err()
-}
-
-func listRecentUploads(ctx context.Context, db *sql.DB, uid string) ([]RecentUpload, error) {
-	rows, err := db.QueryContext(ctx, `
-		SELECT uploads.original_filename, uploads.uploaded_at
+		SELECT builds.version_code, COALESCE(builds.version_name, ''), MAX(uploads.uploaded_at)
 		FROM app_platforms
 		JOIN builds ON builds.app_platform_uid = app_platforms.uid
 		JOIN uploads ON uploads.uid = builds.upload_uid
 		WHERE app_platforms.app_uid = ?
-		ORDER BY uploads.uploaded_at DESC, uploads.uid DESC
+		GROUP BY builds.version_code, COALESCE(builds.version_name, '')
+		ORDER BY MAX(uploads.uploaded_at) DESC, MAX(uploads.rowid) DESC
 		LIMIT 10`, uid)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	var uploads []RecentUpload
+	var versions []BuildVersion
 	for rows.Next() {
-		var upload RecentUpload
-		if err := rows.Scan(&upload.Filename, &upload.UploadedAt); err != nil {
+		var version BuildVersion
+		if err := rows.Scan(&version.Code, &version.Name, &version.UploadedAt); err != nil {
 			return nil, err
 		}
-		uploads = append(uploads, upload)
+		versions = append(versions, version)
 	}
-	return uploads, rows.Err()
+	return versions, rows.Err()
 }

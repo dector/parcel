@@ -55,13 +55,11 @@ templ storedApplicationRow(app store.CatalogApplication) {
 				<div>
 					<p class="app-name">{ app.Name }</p>
 					<p class="meta">
-						switch app.PackageCount {
-							case 0:
-								No Android package yet
-							case 1:
-								{ app.PackageID }
-							default:
-								{ strconv.Itoa(app.PackageCount) } Android packages
+						if app.LatestVersion.Code == 0 {
+							No APK uploads yet
+						} else {
+							{ formatBuildVersion(app.LatestVersion) + " · Android · " }
+							@uploadAge(app.LatestVersion.UploadedAt)
 						}
 					</p>
 				</div>

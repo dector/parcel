@@ -3,6 +3,7 @@ package pages
 import (
 	"database/sql"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"net/url"
@@ -106,4 +107,33 @@ func formatApplicationDate(value string) string {
 		return value
 	}
 	return date.UTC().Format("2 Jan 2006, 15:04 UTC")
+}
+
+func formatBuildVersion(version store.BuildVersion) string {
+	name := version.Name
+	if name == "" {
+		return fmt.Sprintf("Build %d", version.Code)
+	}
+	if name[0] >= '0' && name[0] <= '9' {
+		name = "v" + name
+	}
+	return fmt.Sprintf("%s (%d)", name, version.Code)
+}
+
+func formatUploadAge(uploadedAt string) string {
+	date, err := time.Parse(time.RFC3339, uploadedAt)
+	if err != nil {
+		return uploadedAt
+	}
+	age := time.Since(date)
+	switch {
+	case age < time.Minute:
+		return "just now"
+	case age < time.Hour:
+		return fmt.Sprintf("%dm ago", age/time.Minute)
+	case age < 24*time.Hour:
+		return fmt.Sprintf("%dh ago", age/time.Hour)
+	default:
+		return fmt.Sprintf("%dd ago", age/(24*time.Hour))
+	}
 }

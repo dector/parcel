@@ -45,40 +45,30 @@ templ applicationDetail(uid string, app store.ApplicationDetails) {
 				<p class="application-hint">Created <time datetime={ app.CreatedAt }>{ formatApplicationDate(app.CreatedAt) }</time></p>
 			</div>
 		</header>
-		<section class="application-panel" aria-labelledby="packages-heading">
-			<h2 id="packages-heading">Android packages</h2>
-			if len(app.Packages) == 0 {
-				<p class="application-hint">No package configured yet.</p>
-			} else {
-				<ul class="application-records">
-					for _, pkg := range app.Packages {
-						<li>
-							<strong>{ pkg.Name }</strong>
-							if pkg.Name != pkg.PackageID {
-								<code>{ pkg.PackageID }</code>
-							}
-						</li>
-					}
-				</ul>
-			}
-		</section>
-		<section class="application-panel" aria-labelledby="uploads-heading">
+		<section class="application-panel" aria-labelledby="versions-heading">
 			<div class="application-section-heading">
-				<h2 id="uploads-heading">Recent uploads</h2>
+				<h2 id="versions-heading">Versions</h2>
 				<a class="primary application-action" href={ templ.URL(applicationPath(uid) + "/upload") }>Upload APK</a>
 			</div>
-			if len(app.RecentUploads) == 0 {
-				<p class="application-hint">No uploads yet.</p>
+			if len(app.RecentVersions) == 0 {
+				<p class="application-hint">No APK uploads yet.</p>
 			} else {
 				<ul class="application-records">
-					for _, upload := range app.RecentUploads {
+					for _, version := range app.RecentVersions {
 						<li>
-							<strong>{ upload.Filename }</strong>
-							<time class="application-hint" datetime={ upload.UploadedAt }>{ formatApplicationDate(upload.UploadedAt) }</time>
+							<strong>{ formatBuildVersion(version) }</strong>
+							<span class="application-hint">
+								{ "Uploaded " }
+								@uploadAge(version.UploadedAt)
+							</span>
 						</li>
 					}
 				</ul>
 			}
 		</section>
 	}
+}
+
+templ uploadAge(uploadedAt string) {
+	<time datetime={ uploadedAt } title={ formatApplicationDate(uploadedAt) }>{ formatUploadAge(uploadedAt) }</time>
 }

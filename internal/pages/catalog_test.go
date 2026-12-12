@@ -36,7 +36,7 @@ func TestCatalogShowsStoredAppsBeforeSamples(t *testing.T) {
 	if stored < 0 || sample < 0 || stored >= sample {
 		t.Fatal("expected a linked stored app before the grayscale sample rows")
 	}
-	if !strings.Contains(html[stored:sample], "No Android package yet") {
-		t.Error("stored app without a package should show its package status")
+	if !strings.Contains(html[stored:sample], "No APK uploads yet") {
+		t.Error("stored app without a build should show its upload status")
 	}
 }
