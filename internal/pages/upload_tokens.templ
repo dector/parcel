@@ -1,0 +1,21 @@
+package pages
+
+templ newUploadToken(action, back, scope, token string) {
+	@applicationLayout("New upload token · Parcel") {
+		<h1>New upload token</h1>
+		<section class="application-panel application-form" aria-label="Upload token">
+			<p>Upload access: <strong>{ scope }</strong></p>
+			if token == "" {
+				<p class="application-hint">Anyone who can reach this site can create upload tokens. Use Parcel on a trusted network.</p>
+				<form action={ templ.URL(action) } method="post">
+					<button class="primary application-submit" type="submit">Create upload token</button>
+				</form>
+			} else {
+				<label for="upload-token">Copy this token now. It won’t be shown again.</label>
+				<input id="upload-token" type="text" value={ token } readonly spellcheck="false" autocomplete="off"/>
+				<p class="application-hint">Send it in the <code>Authorization: Bearer</code> header when uploading an APK.</p>
+			}
+			<a class="application-back" href={ templ.URL(back) }>Done</a>
+		</section>
+	}
+}

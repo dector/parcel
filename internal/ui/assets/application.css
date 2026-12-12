@@ -24,6 +24,7 @@
 .application-records > li { display: grid; gap: 4px; padding: 10px 12px; border-radius: 8px; background: var(--surface-panel); overflow-wrap: anywhere; }
 
 .application-section-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.application-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .application-action { justify-self: start; padding: 10px 16px; cursor: pointer; }
 .application-upload-name { overflow-wrap: anywhere; }
 #apk-upload-form .application-submit:disabled { opacity: .65; cursor: wait; }

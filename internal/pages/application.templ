@@ -48,7 +48,10 @@ templ applicationDetail(uid string, app store.ApplicationDetails, uploads []stor
 		<section class="application-panel" aria-labelledby="uploads-heading">
 			<div class="application-section-heading">
 				<h2 id="uploads-heading">Uploads</h2>
-				<a class="primary application-action" href={ templ.URL(applicationPath(uid) + "/upload") }>Upload APK</a>
+				<div class="application-actions">
+					<a class="application-back" href={ templ.URL(applicationPath(uid) + "/upload-tokens/new") }>New upload token</a>
+					<a class="primary application-action" href={ templ.URL(applicationPath(uid) + "/upload") }>Upload APK</a>
+				</div>
 			</div>
 			if len(uploads) == 0 {
 				if before == "" {

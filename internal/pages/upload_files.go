@@ -148,30 +148,31 @@ func stageAPK(w http.ResponseWriter, r *http.Request) (*pendingAPK, error) {
 	}, nil
 }
 
-func saveAPK(ctx context.Context, db *sql.DB, staged *pendingAPK, label string) error {
+func saveAPK(ctx context.Context, db *sql.DB, staged *pendingAPK, label string, requireRegisteredPackage bool) (string, error) {
 	uid, err := ids.NewUploadUID()
 	if err != nil {
-		return err
+		return "", err
 	}
 	dir := filepath.Join(apkStorageRoot, staged.appUID, "apk")
 	if err := os.MkdirAll(dir, 0o750); err != nil {
-		return err
+		return "", err
 	}
 	path := filepath.Join(dir, uid+".apk")
 	if err := persistAPK(staged.path, path); err != nil {
-		return err
+		return "", err
 	}
 
 	err = store.SaveAPK(ctx, db, store.APKUpload{
 		UID: uid, AppUID: staged.appUID, PackageID: staged.summary.PackageID, PackageLabel: label,
 		VersionCode: staged.summary.VersionCode, VersionName: staged.summary.VersionName,
 		OriginalFilename: staged.summary.Filename, SizeBytes: staged.summary.SizeBytes,
-		StoragePath: path, SHA256: staged.sha256,
+		StoragePath: path, SHA256: staged.sha256, RequireRegisteredPackage: requireRegisteredPackage,
 	})
 	if err != nil {
 		removeUploadFile(path)
+		return "", err
 	}
-	return err
+	return uid, nil
 }
 
 func persistAPK(stagedPath, destination string) error {

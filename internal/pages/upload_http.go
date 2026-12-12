@@ -136,7 +136,7 @@ func (u *apkUploads) confirm(w http.ResponseWriter, r *http.Request) {
 	}
 	defer removeUploadFile(staged.path)
 
-	err := saveAPK(r.Context(), u.db, staged, label)
+	_, err := saveAPK(r.Context(), u.db, staged, label, false)
 	if err == nil {
 		http.Redirect(w, r, applicationPath(uid), http.StatusSeeOther)
 		return

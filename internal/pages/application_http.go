@@ -31,6 +31,8 @@ func RegisterApplicationRoutes(mux *http.ServeMux, db *sql.DB) {
 	mux.Handle("GET /apps/{uid}/uploads/{upload}", uploadDetailsHandler(db))
 	mux.Handle("GET /apps/{uid}/uploads/{upload}/download", uploadDownloadHandler(db))
 	registerAPKUploadRoutes(mux, db)
+	registerUploadTokenRoutes(mux, db)
+	mux.Handle("POST /api/v1/apps/{uid}/uploads", uploadAPIHandler(db))
 }
 
 func catalogHandler(db *sql.DB) http.HandlerFunc {

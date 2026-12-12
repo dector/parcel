@@ -1,0 +1,114 @@
+package pages
+
+import (
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"log"
+	"mime"
+	"net/http"
+	"strings"
+
+	"parcel/internal/store"
+)
+
+type apiUpload struct {
+	UploadUID   string `json:"uploadUid"`
+	AppUID      string `json:"appUid"`
+	PackageID   string `json:"packageId"`
+	VersionCode int64  `json:"versionCode"`
+	VersionName string `json:"versionName"`
+	Filename    string `json:"filename"`
+	SizeBytes   int64  `json:"sizeBytes"`
+	URL         string `json:"url"`
+}
+
+func uploadAPIHandler(db *sql.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		privateUploadResponse(w)
+		unauthorized := func() {
+			w.Header().Set("WWW-Authenticate", "Bearer")
+			writeUploadAPIError(w, http.StatusUnauthorized, "invalid_token", "A valid bearer token is required.")
+		}
+		auth := strings.Fields(r.Header.Get("Authorization"))
+		if len(auth) != 2 || !strings.EqualFold(auth[0], "Bearer") {
+			unauthorized()
+			return
+		}
+		ctx, uid := r.Context(), r.PathValue("uid")
+		scope, err := store.UploadTokenScope(ctx, db, auth[1])
+		switch {
+		case errors.Is(err, sql.ErrNoRows):
+			unauthorized()
+			return
+		case err != nil:
+			log.Printf("check upload token: %v", err)
+			writeUploadAPIError(w, http.StatusInternalServerError, "internal_error", "Could not check the upload token.")
+			return
+		case scope != "" && scope != uid:
+			writeUploadAPIError(w, http.StatusForbidden, "token_scope", "This token does not allow uploads to this app.")
+			return
+		}
+
+		if _, err := store.FindApplication(ctx, db, uid); errors.Is(err, sql.ErrNoRows) {
+			writeUploadAPIError(w, http.StatusNotFound, "app_not_found", "Application not found.")
+			return
+		} else if err != nil {
+			log.Printf("load app for API upload: %v", err)
+			writeUploadAPIError(w, http.StatusInternalServerError, "internal_error", "Could not load the application.")
+			return
+		}
+
+		mediaType, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+		if mediaType != "multipart/form-data" {
+			writeUploadAPIError(w, http.StatusUnsupportedMediaType, "unsupported_media_type", "Use multipart/form-data with one apk file.")
+			return
+		}
+		staged, err := stageAPK(w, r)
+		if err != nil {
+			var limit *http.MaxBytesError
+			switch {
+			case errors.Is(err, errAPKTooLarge), errors.As(err, &limit):
+				writeUploadAPIError(w, http.StatusRequestEntityTooLarge, "apk_too_large", "The APK must be no larger than 150 MB.")
+			case errors.Is(err, errUploadForm):
+				writeUploadAPIError(w, http.StatusBadRequest, "invalid_form", "Send exactly one file in the apk field.")
+			case errors.Is(err, errInvalidAPK):
+				writeUploadAPIError(w, http.StatusUnprocessableEntity, "invalid_apk", "Could not read the package ID or version code from this APK.")
+			default:
+				log.Printf("stage API upload: %v", err)
+				writeUploadAPIError(w, http.StatusInternalServerError, "internal_error", "Could not stage the APK.")
+			}
+			return
+		}
+		defer removeUploadFile(staged.path)
+		staged.appUID = uid
+
+		uploadUID, err := saveAPK(ctx, db, staged, "", true)
+		switch {
+		case errors.Is(err, store.ErrPackageNotRegistered), errors.Is(err, store.ErrPackageExists):
+			writeUploadAPIError(w, http.StatusConflict, "package_not_registered_for_app", "The APK's package ID must already be registered to this app.")
+		case err != nil:
+			log.Printf("save API upload: %v", err)
+			writeUploadAPIError(w, http.StatusInternalServerError, "internal_error", "Could not save the APK.")
+		default:
+			summary := staged.summary
+			location := savedUploadPath(uid, uploadUID)
+			w.Header().Set("Location", location)
+			writeUploadAPIJSON(w, http.StatusCreated, apiUpload{
+				UploadUID: uploadUID, AppUID: uid, PackageID: summary.PackageID,
+				VersionCode: summary.VersionCode, VersionName: summary.VersionName,
+				Filename: summary.Filename, SizeBytes: summary.SizeBytes, URL: location,
+			})
+		}
+	}
+}
+
+func writeUploadAPIError(w http.ResponseWriter, status int, code, message string) {
+	writeUploadAPIJSON(w, status, map[string]string{"error": code, "message": message})
+}
+
+func writeUploadAPIJSON(w http.ResponseWriter, status int, value any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(value)
+}
