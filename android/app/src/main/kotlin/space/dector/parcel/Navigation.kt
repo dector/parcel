@@ -1,18 +1,17 @@
 package space.dector.parcel
 
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import space.dector.parcel.ui.main.MainScreen
+import space.dector.parcel.ui.main.MainScreenViewModel
 
 @Composable
 fun MainNavigation() {
   val backStack = rememberNavBackStack(Main)
+  val parcelViewModel: MainScreenViewModel = viewModel()
 
   NavDisplay(
     backStack = backStack,
@@ -20,7 +19,7 @@ fun MainNavigation() {
     entryProvider =
       entryProvider {
         entry<Main> {
-          MainScreen(onItemClick = { navKey -> backStack.add(navKey) })
+          MainScreen(viewModel = parcelViewModel)
         }
       },
   )

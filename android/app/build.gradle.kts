@@ -1,7 +1,29 @@
+import java.util.Properties
+
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.compose.compiler)
   alias(libs.plugins.kotlin.serialization)
+}
+
+val localProperties = Properties().apply {
+  val contents = providers.fileContents(rootProject.layout.projectDirectory.file("local.properties"))
+  contents.asBytes.orNull?.inputStream()?.use { load(it) }
+}
+
+fun String.toJavaStringLiteral(): String = buildString {
+  append('"')
+  for (character in this@toJavaStringLiteral) {
+    when (character) {
+      '"' -> append("\\\"")
+      '\\' -> append("\\\\")
+      '\n' -> append("\\n")
+      '\r' -> append("\\r")
+      in ' '..'~' -> append(character)
+      else -> append("\\u").append(character.code.toString(16).padStart(4, '0'))
+    }
+  }
+  append('"')
 }
 
 android {
@@ -17,6 +39,8 @@ android {
     targetSdk = 37
     versionCode = 1
     versionName = "1.0"
+    val serverUrl = localProperties.getProperty("parcel.serverUrl")?.trim().orEmpty()
+    buildConfigField("String", "PARCEL_SERVER_URL", serverUrl.toJavaStringLiteral())
   }
 
   buildTypes {
@@ -32,7 +56,7 @@ android {
   buildFeatures {
     compose = true
     aidl = false
-    buildConfig = false
+    buildConfig = true
     shaders = false
   }
 
@@ -56,6 +80,7 @@ dependencies {
   implementation(libs.androidx.core.ktx)
   implementation(libs.androidx.lifecycle.runtime.ktx)
   implementation(libs.androidx.activity.compose)
+  implementation(libs.jsoup)
 
   // Arch Components
   implementation(libs.androidx.lifecycle.runtime.compose)

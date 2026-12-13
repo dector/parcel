@@ -1,105 +1,354 @@
 package space.dector.parcel.ui.main
 
+import android.content.ActivityNotFoundException
+import android.text.format.Formatter
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.material3.Button
-import androidx.compose.material3.CenterAlignedTopAppBar
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedSecureTextField
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation3.runtime.NavKey
 import space.dector.parcel.R
-import space.dector.parcel.data.DefaultDataRepository
-import space.dector.parcel.ui.theme.ParcelTheme
+import space.dector.parcel.data.CatalogBuild
 
-@Composable
-fun MainScreen(
-  onItemClick: (NavKey) -> Unit,
-  modifier: Modifier = Modifier,
-  viewModel: MainScreenViewModel = viewModel { MainScreenViewModel(DefaultDataRepository()) },
-) {
-  val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-  when (val state = uiState) {
-    MainScreenUiState.Loading -> {
-      Box(
-        modifier = modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
-      ) {
-        CircularProgressIndicator()
-      }
-    }
-    is MainScreenUiState.Success -> {
-      MainScreen(data = state.data, modifier = modifier)
-    }
-    is MainScreenUiState.Error -> {
-      Text("Error loading data: ${state.throwable.message}")
-    }
-  }
-}
+private const val ApkMimeType = "application/vnd.android.package-archive"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun MainScreen(data: List<String>, modifier: Modifier = Modifier) {
+fun MainScreen(viewModel: MainScreenViewModel) {
+  val state by viewModel.uiState.collectAsStateWithLifecycle()
+  var username by rememberSaveable { mutableStateOf("") }
+  var pendingBuildPath by rememberSaveable { mutableStateOf<String?>(null) }
+  val app = state.app
+  val build = state.build
+  val signedIn = state.configured && state.signedIn
+  val canGoBack = signedIn && (app != null || build != null)
+  val navigationLocked = state.downloading || pendingBuildPath != null
+  val actionsEnabled = !state.busy && !navigationLocked
+  var pickerError by remember(build?.path) { mutableStateOf<String?>(null) }
+
+  val saveDocument = rememberLauncherForActivityResult(
+    ActivityResultContracts.CreateDocument(ApkMimeType)
+  ) { uri ->
+    val path = pendingBuildPath
+    pendingBuildPath = null
+    val current = viewModel.uiState.value
+    if (uri != null && path != null && current.configured && current.signedIn &&
+      current.build?.path == path && current.details != null && !current.downloading
+    ) {
+      viewModel.saveApk(uri)
+    }
+  }
+
+  BackHandler(enabled = canGoBack) {
+    if (!navigationLocked) viewModel.back()
+  }
+
   Scaffold(
-    modifier = modifier,
     topBar = {
-      CenterAlignedTopAppBar(
-        title = { Text(stringResource(R.string.app_name)) },
-        colors = TopAppBarDefaults.topAppBarColors(
-          containerColor = MaterialTheme.colorScheme.primaryContainer,
-          titleContentColor = MaterialTheme.colorScheme.primary
-        )
+      TopAppBar(
+        title = {
+          Text(
+            when {
+              !signedIn -> stringResource(R.string.app_name)
+              build != null -> "Build details"
+              app != null -> "Build history"
+              else -> "Apps"
+            }
+          )
+        },
+        navigationIcon = {
+          if (canGoBack) {
+            TextButton(onClick = viewModel::back, enabled = !navigationLocked) { Text("Back") }
+          }
+        },
+        actions = {
+          if (signedIn && !canGoBack) {
+            TextButton(onClick = viewModel::refresh, enabled = actionsEnabled) { Text("Refresh") }
+            TextButton(onClick = viewModel::signOut, enabled = actionsEnabled) { Text("Sign out") }
+          }
+        }
       )
     }
   ) { innerPadding ->
-
-    // App Content
-
-    Column(
-      modifier = Modifier.padding(innerPadding),
-      verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-      data.forEach { Greeting(it) }
-      Button(
-        modifier = Modifier.padding(24.dp, 24.dp),
-        onClick = { /* Button clicked */ }
-      ) {
-        Text("OK")
+    Column(Modifier.fillMaxSize().padding(innerPadding).imePadding()) {
+      if (state.configured && state.busy && !state.downloading) {
+        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
       }
 
-      // TODO: Extend app UI with more Jetpack Compose UI elements here
+      val catalogScroll = key(signedIn) { rememberLazyListState() }
+      val historyScroll = key(app?.path) { rememberLazyListState() }
+      val detailsScroll = key(build?.path) { rememberLazyListState() }
+      LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        state = when {
+          signedIn && build != null -> detailsScroll
+          signedIn && app != null -> historyScroll
+          else -> catalogScroll
+        },
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+      ) {
+        state.error?.let { message -> item(key = "error") { ErrorMessage(message) } }
+        when {
+          !state.configured -> item(key = "not-configured") {
+            Text("Parcel is not configured.", style = MaterialTheme.typography.titleLarge)
+            Text("A server must be configured before you can sign in.")
+          }
 
+          !signedIn -> item(key = "sign-in") {
+            if (state.busy) {
+              Text("Connecting to Parcel…")
+            } else {
+              SignInForm(username, { username = it }, viewModel::signIn)
+            }
+          }
+
+          build != null -> item(key = "details") {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+              BuildSummary(build)
+              val details = state.details
+              if (details != null) {
+                DetailField("Package ID", details.packageId)
+                details.versionCode?.let { DetailField("Version code", it.toString()) }
+                if (state.newerThanInstalled) {
+                  Surface(
+                    shape = MaterialTheme.shapes.small,
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                  ) {
+                    Text(
+                      "Newer than installed",
+                      modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                      style = MaterialTheme.typography.labelLarge
+                    )
+                  }
+                }
+                Button(
+                  enabled = actionsEnabled,
+                  onClick = {
+                    pickerError = null
+                    pendingBuildPath = build.path
+                    val filename = build.filename.ifBlank { "build.apk" }
+                    try {
+                      saveDocument.launch(
+                        if (filename.endsWith(".apk", ignoreCase = true)) filename else "$filename.apk"
+                      )
+                    } catch (_: ActivityNotFoundException) {
+                      pendingBuildPath = null
+                      pickerError = "No file picker is available to save the APK."
+                    }
+                  }
+                ) {
+                  Text(if (state.downloading) "Saving APK…" else "Save APK")
+                }
+                pickerError?.let { ErrorMessage(it) }
+              } else if (state.busy) {
+                Text("Loading build details…")
+              } else {
+                if (state.error == null) Text("Build details are unavailable.")
+                OutlinedButton(onClick = { viewModel.openBuild(build) }, enabled = actionsEnabled) {
+                  Text("Retry details")
+                }
+              }
+
+              if (state.downloading) {
+                DownloadProgress(state.downloadedBytes, state.downloadTotal)
+              } else if (state.downloadSaved) {
+                Text(
+                  "APK saved.",
+                  modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                  color = MaterialTheme.colorScheme.primary
+                )
+              }
+            }
+          }
+
+          app != null -> {
+            item(key = "app-heading") {
+              Text(app.name, style = MaterialTheme.typography.headlineSmall)
+            }
+            if (state.builds.isEmpty()) {
+              item(key = "empty-builds") {
+                when {
+                  state.busy -> Text("Loading builds…")
+                  state.error != null -> OutlinedButton(onClick = { viewModel.openApp(app) }) {
+                    Text("Retry build history")
+                  }
+                  else -> Text("No builds are available for this app.")
+                }
+              }
+            }
+            items(state.builds, key = { "build:${it.path}" }) { row ->
+              Card(
+                onClick = { viewModel.openBuild(row) },
+                enabled = actionsEnabled,
+                modifier = Modifier.fillMaxWidth()
+              ) {
+                Column(Modifier.padding(16.dp)) { BuildSummary(row) }
+              }
+            }
+            if (state.nextPath != null) {
+              item(key = "older-builds") {
+                OutlinedButton(onClick = viewModel::loadOlder, enabled = actionsEnabled) {
+                  Text("Load older builds")
+                }
+              }
+            }
+          }
+
+          else -> {
+            if (state.apps.isEmpty()) {
+              item(key = "empty-apps") {
+                if (state.busy) Text("Loading apps…")
+                else if (state.error == null) Text("No apps are available.")
+              }
+            }
+            items(state.apps, key = { "app:${it.path}" }) { row ->
+              Card(
+                onClick = { viewModel.openApp(row) },
+                enabled = actionsEnabled,
+                modifier = Modifier.fillMaxWidth()
+              ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                  Text(row.name, style = MaterialTheme.typography.titleMedium)
+                  Text("View builds", style = MaterialTheme.typography.bodyMedium)
+                }
+              }
+            }
+          }
+        }
+      }
     }
   }
 }
 
 @Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-  Text(
-    text = "Hello $name !",
-    modifier = modifier.padding(16.dp, 16.dp),
-    style = MaterialTheme.typography.bodyLarge
-  )
+@OptIn(ExperimentalMaterial3Api::class)
+private fun SignInForm(
+  username: String,
+  onUsernameChange: (String) -> Unit,
+  onSignIn: (String, String) -> Unit
+) {
+  val password = remember { TextFieldState() }
+  val focusManager = LocalFocusManager.current
+  val canSubmit = username.isNotBlank() && password.text.isNotEmpty()
+  val submit: () -> Unit = {
+    if (username.isNotBlank() && password.text.isNotEmpty()) {
+      val enteredPassword = password.text.toString()
+      password.edit { replace(0, length, "") }
+      focusManager.clearFocus()
+      onSignIn(username.trim(), enteredPassword)
+    }
+  }
+
+  Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Text("Sign in", style = MaterialTheme.typography.headlineSmall)
+    Text("Sign in to browse apps and save builds.")
+    OutlinedTextField(
+      value = username,
+      onValueChange = onUsernameChange,
+      label = { Text("Username") },
+      singleLine = true,
+      keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+      modifier = Modifier.fillMaxWidth()
+    )
+    OutlinedSecureTextField(
+      state = password,
+      label = { Text("Password") },
+      textObfuscationMode = TextObfuscationMode.Hidden,
+      keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+      onKeyboardAction = { submit() },
+      modifier = Modifier.fillMaxWidth()
+    )
+    Button(onClick = submit, enabled = canSubmit) { Text("Sign in") }
+  }
 }
 
-@Preview(showBackground = true, showSystemUi = true)
 @Composable
-fun MainScreenPreview() {
-  ParcelTheme { MainScreen(listOf("Android")) }
+private fun BuildSummary(build: CatalogBuild) {
+  Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Text(build.filename, style = MaterialTheme.typography.titleMedium)
+    if (build.version.isNotBlank()) Text("Version ${build.version}")
+    if (build.uploadedAt.isNotBlank()) {
+      Text("Uploaded ${build.uploadedAt}", style = MaterialTheme.typography.bodyMedium)
+    }
+  }
 }
 
+@Composable
+private fun DetailField(label: String, value: String) {
+  Column {
+    Text(label, style = MaterialTheme.typography.labelLarge)
+    Text(value, style = MaterialTheme.typography.bodyLarge)
+  }
+}
+
+@Composable
+private fun DownloadProgress(bytes: Long, total: Long?) {
+  val context = LocalContext.current
+  val transferred = bytes.coerceAtLeast(0L)
+  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val transferredText = Formatter.formatFileSize(context, transferred)
+    if (total != null && total > 0) {
+      val fraction = (transferred.toDouble() / total).toFloat().coerceIn(0f, 1f)
+      LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
+      Text("Written $transferredText of ${Formatter.formatFileSize(context, total)}")
+    } else {
+      LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+      Text("Written $transferredText so far")
+    }
+  }
+}
+
+@Composable
+private fun ErrorMessage(message: String) {
+  Surface(
+    modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+    shape = MaterialTheme.shapes.medium,
+    color = MaterialTheme.colorScheme.errorContainer,
+    contentColor = MaterialTheme.colorScheme.onErrorContainer
+  ) {
+    Text(message, modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium)
+  }
+}
