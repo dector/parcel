@@ -49,7 +49,6 @@ templ applicationDetail(uid string, app store.ApplicationDetails, uploads []stor
 			<div class="application-section-heading">
 				<h2 id="uploads-heading">Uploads</h2>
 				<div class="application-actions">
-					<a class="application-back" href={ templ.URL(applicationPath(uid) + "/upload-tokens/new") }>New upload token</a>
 					<a class="primary application-action" href={ templ.URL(applicationPath(uid) + "/upload") }>Upload APK</a>
 				</div>
 			</div>

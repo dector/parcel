@@ -5,28 +5,43 @@ import (
 	"parcel/internal/ui"
 )
 
-templ newUploadToken(action, back, scope, tokenID, token string) {
-	@applicationLayout("New upload token · Parcel") {
-		<h1>New upload token</h1>
-		<section class="application-panel application-form" aria-label="Upload token">
-			<p>Upload access: <strong>{ scope }</strong></p>
-			if token == "" {
-				<form action={ templ.URL(action) } method="post">
-					<button class="primary application-submit" type="submit">Create upload token</button>
-				</form>
-			} else {
-				<p>Token ID: <code>{ tokenID }</code></p>
-				<label for="upload-token">Copy this token now. It won’t be shown again.</label>
-				<input id="upload-token" type="text" value={ token } readonly spellcheck="false" autocomplete="off"/>
-				<p class="application-hint">Send it in the <code>Authorization: Bearer</code> header when uploading an APK.</p>
+templ newUploadToken(apps []store.CatalogApplication, formError string) {
+	@uploadTokensLayout("New upload token") {
+		<form class="application-panel application-form" action={ templ.URL(newUploadTokenPath) } method="post">
+			if formError != "" {
+				<p class="application-error" role="alert">{ formError }</p>
 			}
-			<a class="application-back" href={ templ.URL(back) }>Done</a>
+			<label for="token-scope">Scope</label>
+			<select id="token-scope" name="scope" required>
+				<option value="" selected disabled>Choose a scope</option>
+				<option value={ globalTokenScope }>Global (all apps)</option>
+				for _, app := range apps {
+					<option value={ "app:" + app.UID }>{ app.Name }</option>
+				}
+			</select>
+			<div class="application-actions">
+				<button class="primary application-action" type="submit">Create upload token</button>
+				<a class="application-back" href={ templ.URL(uploadTokensPath) }>Cancel</a>
+			</div>
+		</form>
+	}
+}
+
+templ createdUploadToken(scope, tokenID, token string) {
+	@uploadTokensLayout("Upload token created") {
+		<section class="application-panel application-form" aria-label="Upload token">
+			<p>Scope: <strong>{ scope }</strong></p>
+			<p>Token ID: <code>{ tokenID }</code></p>
+			<label for="upload-token">Copy this token now. It won’t be shown again.</label>
+			<input id="upload-token" type="text" value={ token } readonly spellcheck="false" autocomplete="off"/>
+			<p class="application-hint">Send it in the <code>Authorization: Bearer</code> header when uploading an APK.</p>
+			<a class="application-back" href={ templ.URL(uploadTokensPath) }>Done</a>
 		</section>
 	}
 }
 
 templ uploadTokensLayout(title string) {
-	@ui.AppLayout(title+" · Parcel", "Upload tokens", "/assets/application.css") {
+	@ui.AppLayout(title+" · Parcel", "Admin", "/assets/application.css") {
 		<main class="frame application-page">
 			<h1>{ title }</h1>
 			{ children... }
@@ -36,6 +51,9 @@ templ uploadTokensLayout(title string) {
 
 templ uploadTokenList(tokens []store.UploadToken) {
 	@uploadTokensLayout("Upload tokens") {
+		<div class="application-actions">
+			<a class="primary application-action" href={ templ.URL(newUploadTokenPath) }>New upload token</a>
+		</div>
 		<section class="application-panel" aria-label="Active upload tokens">
 			if len(tokens) == 0 {
 				<p>No active upload tokens.</p>
@@ -62,7 +80,7 @@ templ uploadTokenScope(token store.UploadToken) {
 	<p>
 		{ "Scope: " }
 		if token.AppUID == "" {
-			All apps
+			Global
 		} else {
 			<a class="application-back" href={ templ.URL(applicationPath(token.AppUID)) }>{ token.AppName }</a>
 		}
@@ -77,7 +95,7 @@ templ confirmRevokeUploadToken(token store.UploadToken) {
 			<p>Clients using this token won’t be able to start new uploads. This can’t be undone.</p>
 			<form class="application-actions" action={ templ.URL(revokeUploadTokenPath(token.UID)) } method="post">
 				<button class="primary application-action" type="submit">Revoke token</button>
-				<a class="application-back" href="/upload-tokens">Cancel</a>
+				<a class="application-back" href={ templ.URL(uploadTokensPath) }>Cancel</a>
 			</form>
 		</section>
 	}

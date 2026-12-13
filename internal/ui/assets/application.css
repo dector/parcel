@@ -8,7 +8,7 @@
 .application-form { gap: 8px; }
 .application-form label:not(:first-child) { margin-top: 8px; }
 .application-form label > span, .application-hint, .application-records code { color: var(--muted); }
-.application-form input {
+.application-form input, .application-form select {
   width: 100%;
   min-width: 0;
   padding: 9px 12px;

@@ -12,20 +12,25 @@ import (
 	"parcel/internal/store"
 )
 
+const (
+	uploadTokensPath   = "/admin/tokens"
+	newUploadTokenPath = uploadTokensPath + "/new"
+	globalTokenScope   = "global"
+)
+
 func registerUploadTokenRoutes(mux *http.ServeMux, db *sql.DB) {
-	handler := uploadTokenHandler(db)
+	create := createUploadTokenHandler(db)
 	protect := http.NewCrossOriginProtection().Handler
-	for _, path := range []string{"/upload-tokens/new", "/apps/{uid}/upload-tokens/new"} {
-		mux.Handle("GET "+path, handler)
-		mux.Handle("POST "+path, protect(handler))
-	}
-	mux.HandleFunc("GET /upload-tokens", listUploadTokensHandler(db))
-	mux.HandleFunc("GET /upload-tokens/{tokenID}/revoke", confirmRevokeUploadTokenHandler(db))
-	mux.Handle("POST /upload-tokens/{tokenID}/revoke", protect(revokeUploadTokenHandler(db)))
+	mux.Handle("GET /admin", http.RedirectHandler(uploadTokensPath, http.StatusSeeOther))
+	mux.HandleFunc("GET "+uploadTokensPath, listUploadTokensHandler(db))
+	mux.Handle("GET "+newUploadTokenPath, create)
+	mux.Handle("POST "+newUploadTokenPath, protect(create))
+	mux.HandleFunc("GET "+uploadTokensPath+"/{tokenID}/revoke", confirmRevokeUploadTokenHandler(db))
+	mux.Handle("POST "+uploadTokensPath+"/{tokenID}/revoke", protect(revokeUploadTokenHandler(db)))
 }
 
 func revokeUploadTokenPath(tokenID string) string {
-	return "/upload-tokens/" + url.PathEscape(tokenID) + "/revoke"
+	return uploadTokensPath + "/" + url.PathEscape(tokenID) + "/revoke"
 }
 
 func listUploadTokensHandler(db *sql.DB) http.HandlerFunc {
@@ -66,32 +71,48 @@ func revokeUploadTokenHandler(db *sql.DB) http.HandlerFunc {
 			http.Error(w, "Could not revoke the upload token.", http.StatusInternalServerError)
 			return
 		}
-		http.Redirect(w, r, "/upload-tokens", http.StatusSeeOther)
+		http.Redirect(w, r, uploadTokensPath, http.StatusSeeOther)
 	}
 }
 
-func uploadTokenHandler(db *sql.DB) http.HandlerFunc {
+func createUploadTokenHandler(db *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		privateUploadResponse(w)
-		uid := r.PathValue("uid")
-		action, back, scope := "/upload-tokens/new", "/", "All apps"
-		if uid != "" {
-			app, err := store.FindApplication(r.Context(), db, uid)
-			if errors.Is(err, sql.ErrNoRows) {
-				http.NotFound(w, r)
+		if r.Method == http.MethodPost {
+			r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
+			if err := r.ParseForm(); err != nil {
+				http.Error(w, "Could not read the upload token form.", http.StatusBadRequest)
 				return
 			}
-			if err != nil {
-				log.Printf("load app for upload token: %v", err)
-				http.Error(w, "Could not load the application.", http.StatusInternalServerError)
-				return
-			}
-			back = applicationPath(uid)
-			action, scope = back+"/upload-tokens/new", app.Name
 		}
 
+		apps, err := store.ListCatalogApplications(r.Context(), db)
+		if err != nil {
+			log.Printf("list applications for upload token: %v", err)
+			http.Error(w, "Could not load applications.", http.StatusInternalServerError)
+			return
+		}
 		if r.Method != http.MethodPost {
-			templ.Handler(newUploadToken(action, back, scope, "", "")).ServeHTTP(w, r)
+			templ.Handler(newUploadToken(apps, "")).ServeHTTP(w, r)
+			return
+		}
+
+		var uid, scope string
+		values := r.PostForm["scope"]
+		if len(values) == 1 {
+			if values[0] == globalTokenScope {
+				scope = "Global"
+			} else {
+				for _, app := range apps {
+					if values[0] == "app:"+app.UID {
+						uid, scope = app.UID, app.Name
+						break
+					}
+				}
+			}
+		}
+		if scope == "" {
+			templ.Handler(newUploadToken(apps, "Choose Global or an existing app."), templ.WithStatus(http.StatusUnprocessableEntity)).ServeHTTP(w, r)
 			return
 		}
 		tokenID, token, err := store.CreateUploadToken(r.Context(), db, uid)
@@ -100,6 +121,6 @@ func uploadTokenHandler(db *sql.DB) http.HandlerFunc {
 			http.Error(w, "Could not create an upload token.", http.StatusInternalServerError)
 			return
 		}
-		templ.Handler(newUploadToken(action, back, scope, tokenID, token), templ.WithStatus(http.StatusCreated)).ServeHTTP(w, r)
+		templ.Handler(createdUploadToken(scope, tokenID, token), templ.WithStatus(http.StatusCreated)).ServeHTTP(w, r)
 	}
 }

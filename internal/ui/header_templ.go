@@ -17,7 +17,7 @@ var primaryNav = []navItem{
 	{label: "Catalog", href: "/#catalog"},
 	{label: "Releases"},
 	{label: "Signing"},
-	{label: "Upload tokens", href: "/upload-tokens"},
+	{label: "Admin", href: "/admin/tokens"},
 }
 
 func appHeader(activePage string) templ.Component {
