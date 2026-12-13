@@ -25,8 +25,16 @@ const uploadTokenDetails = `
 	SELECT t.uid, COALESCE(t.app_uid, ''), COALESCE(a.name, '')
 	FROM upload_tokens t LEFT JOIN apps a ON t.app_uid = a.uid`
 
-func ListUploadTokens(ctx context.Context, db *sql.DB) ([]UploadToken, error) {
-	rows, err := db.QueryContext(ctx, uploadTokenDetails+` ORDER BY t.rowid DESC`)
+// CountAppUploadTokens counts tokens scoped to the app, excluding Global tokens.
+func CountAppUploadTokens(ctx context.Context, db *sql.DB, appUID string) (int, error) {
+	var count int
+	err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM upload_tokens WHERE app_uid = ?`, appUID).Scan(&count)
+	return count, err
+}
+
+// ListUploadTokens lists all tokens when appUID is empty, or only tokens scoped to that app.
+func ListUploadTokens(ctx context.Context, db *sql.DB, appUID string) ([]UploadToken, error) {
+	rows, err := db.QueryContext(ctx, uploadTokenDetails+` WHERE (? = '' OR t.app_uid = ?) ORDER BY t.rowid DESC`, appUID, appUID)
 	if err != nil {
 		return nil, err
 	}

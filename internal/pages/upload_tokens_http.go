@@ -29,20 +29,46 @@ func registerUploadTokenRoutes(mux *http.ServeMux, db *sql.DB) {
 	mux.Handle("POST "+uploadTokensPath+"/{tokenID}/revoke", protect(revokeUploadTokenHandler(db)))
 }
 
-func revokeUploadTokenPath(tokenID string) string {
-	return uploadTokensPath + "/" + url.PathEscape(tokenID) + "/revoke"
+func uploadTokensForAppPath(appUID string) string {
+	return withUploadTokenAppFilter(uploadTokensPath, appUID)
+}
+
+func revokeUploadTokenPath(tokenID, appUID string) string {
+	return withUploadTokenAppFilter(uploadTokensPath+"/"+url.PathEscape(tokenID)+"/revoke", appUID)
+}
+
+func withUploadTokenAppFilter(path, appUID string) string {
+	if appUID == "" {
+		return path
+	}
+	return path + "?" + url.Values{"app": {appUID}}.Encode()
 }
 
 func listUploadTokensHandler(db *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		privateUploadResponse(w)
-		tokens, err := store.ListUploadTokens(r.Context(), db)
+		appUID := r.URL.Query().Get("app")
+		var appName string
+		if appUID != "" {
+			app, err := store.FindApplication(r.Context(), db, appUID)
+			if errors.Is(err, sql.ErrNoRows) {
+				http.NotFound(w, r)
+				return
+			}
+			if err != nil {
+				log.Printf("load app for upload token filter: %v", err)
+				http.Error(w, "Could not load the application.", http.StatusInternalServerError)
+				return
+			}
+			appName = app.Name
+		}
+		tokens, err := store.ListUploadTokens(r.Context(), db, appUID)
 		if err != nil {
 			log.Printf("list upload tokens: %v", err)
 			http.Error(w, "Could not load upload tokens.", http.StatusInternalServerError)
 			return
 		}
-		templ.Handler(uploadTokenList(tokens)).ServeHTTP(w, r)
+		templ.Handler(uploadTokenList(tokens, appUID, appName)).ServeHTTP(w, r)
 	}
 }
 
@@ -59,7 +85,7 @@ func confirmRevokeUploadTokenHandler(db *sql.DB) http.HandlerFunc {
 			http.Error(w, "Could not load the upload token.", http.StatusInternalServerError)
 			return
 		}
-		templ.Handler(confirmRevokeUploadToken(token)).ServeHTTP(w, r)
+		templ.Handler(confirmRevokeUploadToken(token, r.URL.Query().Get("app"))).ServeHTTP(w, r)
 	}
 }
 
@@ -71,7 +97,7 @@ func revokeUploadTokenHandler(db *sql.DB) http.HandlerFunc {
 			http.Error(w, "Could not revoke the upload token.", http.StatusInternalServerError)
 			return
 		}
-		http.Redirect(w, r, uploadTokensPath, http.StatusSeeOther)
+		http.Redirect(w, r, uploadTokensForAppPath(r.URL.Query().Get("app")), http.StatusSeeOther)
 	}
 }
 

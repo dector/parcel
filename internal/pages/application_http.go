@@ -122,8 +122,21 @@ func applicationDetailHandler(db *sql.DB) http.HandlerFunc {
 			http.Error(w, "Could not load application uploads.", http.StatusInternalServerError)
 			return
 		}
-		templ.Handler(applicationDetail(uid, app, uploads, before, next)).ServeHTTP(w, r)
+		tokenCount, err := store.CountAppUploadTokens(r.Context(), db, uid)
+		if err != nil {
+			log.Printf("count application upload tokens: %v", err)
+			http.Error(w, "Could not count application upload tokens.", http.StatusInternalServerError)
+			return
+		}
+		templ.Handler(applicationDetail(uid, app, uploads, before, next, tokenCount)).ServeHTTP(w, r)
 	}
+}
+
+func uploadTokenCountLabel(count int) string {
+	if count == 1 {
+		return "1 upload token"
+	}
+	return fmt.Sprintf("%d upload tokens", count)
 }
 
 func formatApplicationDate(value string) string {

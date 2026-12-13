@@ -49,14 +49,24 @@ templ uploadTokensLayout(title string) {
 	}
 }
 
-templ uploadTokenList(tokens []store.UploadToken) {
+templ uploadTokenList(tokens []store.UploadToken, appUID, appName string) {
 	@uploadTokensLayout("Upload tokens") {
+		if appUID != "" {
+			<div class="application-actions">
+				<p>Scope: <strong>{ appName }</strong></p>
+				<a class="application-back" href={ templ.URL(uploadTokensPath) }>Show all tokens</a>
+			</div>
+		}
 		<div class="application-actions">
 			<a class="primary application-action" href={ templ.URL(newUploadTokenPath) }>New upload token</a>
 		</div>
 		<section class="application-panel" aria-label="Active upload tokens">
 			if len(tokens) == 0 {
-				<p>No active upload tokens.</p>
+				if appUID == "" {
+					<p>No active upload tokens.</p>
+				} else {
+					<p>No active upload tokens for this app.</p>
+				}
 			} else {
 				<ul class="application-records">
 					for _, token := range tokens {
@@ -66,7 +76,7 @@ templ uploadTokenList(tokens []store.UploadToken) {
 									<p>Token ID: <code>{ token.UID }</code></p>
 									@uploadTokenScope(token)
 								</div>
-								<a class="application-back" href={ templ.URL(revokeUploadTokenPath(token.UID)) } aria-label={ "Revoke token " + token.UID }>Revoke</a>
+								<a class="application-back" href={ templ.URL(revokeUploadTokenPath(token.UID, appUID)) } aria-label={ "Revoke token " + token.UID }>Revoke</a>
 							</div>
 						</li>
 					}
@@ -87,15 +97,15 @@ templ uploadTokenScope(token store.UploadToken) {
 	</p>
 }
 
-templ confirmRevokeUploadToken(token store.UploadToken) {
+templ confirmRevokeUploadToken(token store.UploadToken, appUID string) {
 	@uploadTokensLayout("Revoke upload token?") {
 		<section class="application-panel" aria-label="Confirm revocation">
 			<p>Token ID: <code>{ token.UID }</code></p>
 			@uploadTokenScope(token)
 			<p>Clients using this token won’t be able to start new uploads. This can’t be undone.</p>
-			<form class="application-actions" action={ templ.URL(revokeUploadTokenPath(token.UID)) } method="post">
+			<form class="application-actions" action={ templ.URL(revokeUploadTokenPath(token.UID, appUID)) } method="post">
 				<button class="primary application-action" type="submit">Revoke token</button>
-				<a class="application-back" href={ templ.URL(uploadTokensPath) }>Cancel</a>
+				<a class="application-back" href={ templ.URL(uploadTokensForAppPath(appUID)) }>Cancel</a>
 			</form>
 		</section>
 	}

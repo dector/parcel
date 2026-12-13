@@ -34,7 +34,7 @@ templ newApplication(form applicationForm) {
 	}
 }
 
-templ applicationDetail(uid string, app store.ApplicationDetails, uploads []store.ApplicationUpload, before, next string) {
+templ applicationDetail(uid string, app store.ApplicationDetails, uploads []store.ApplicationUpload, before, next string, tokenCount int) {
 	@applicationLayout(app.Name + " · Parcel") {
 		<header class="application-title">
 			<span class="application-avatar">
@@ -49,6 +49,7 @@ templ applicationDetail(uid string, app store.ApplicationDetails, uploads []stor
 			<div class="application-section-heading">
 				<h2 id="uploads-heading">Uploads</h2>
 				<div class="application-actions">
+					<a class="application-back" href={ templ.URL(uploadTokensForAppPath(uid)) }>{ uploadTokenCountLabel(tokenCount) }</a>
 					<a class="primary application-action" href={ templ.URL(applicationPath(uid) + "/upload") }>Upload APK</a>
 				</div>
 			</div>
