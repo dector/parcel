@@ -1,0 +1,62 @@
+package pages
+
+import (
+	"parcel/internal/store"
+	"parcel/internal/ui"
+)
+
+templ loginPage(username, destination, message string) {
+	@ui.AppLayout("Sign in · Parcel", "Login", "/assets/application.css") {
+		<main class="frame application-page">
+			<h1>Sign in</h1>
+			<form class="application-panel application-form" action="/login" method="post">
+				if message != "" {
+					<p class="application-error" role="alert">{ message }</p>
+				}
+				<input type="hidden" name="next" value={ destination }/>
+				<label for="username">Username</label>
+				<input id="username" name="username" type="text" autocomplete="username" value={ username } required/>
+				<label for="password">Password</label>
+				<input id="password" name="password" type="password" autocomplete="current-password" required/>
+				<button class="primary application-submit" type="submit">Sign in</button>
+			</form>
+		</main>
+	}
+}
+
+templ sessionList(current store.SessionIdentity, sessions []store.Session) {
+	@ui.AppLayout("Sessions · Parcel", "Sessions", "/assets/application.css") {
+		<main class="frame application-page">
+			<h1>Sessions</h1>
+			<section class="application-panel" aria-label="Active sessions">
+				<p>Signed in as <strong>{ current.Username }</strong>.</p>
+				<p class="application-hint">Sessions don’t expire on the server. Revoke a session to sign out that browser.</p>
+				<ul class="application-records">
+					for _, session := range sessions {
+						<li>
+							<div class="application-section-heading">
+								<div>
+									if session.UID == current.UID {
+										<strong>This browser</strong>
+									} else {
+										<code>{ session.UID }</code>
+									}
+									<p>Signed in { formatApplicationDate(session.CreatedAt) }</p>
+								</div>
+								<form action={ templ.URL("/sessions/" + session.UID + "/revoke") } method="post">
+									<button class="primary application-action" type="submit">
+										if session.UID == current.UID {
+											Sign out
+										} else {
+											Revoke
+										}
+									</button>
+								</form>
+							</div>
+						</li>
+					}
+				</ul>
+			</section>
+		</main>
+	}
+}

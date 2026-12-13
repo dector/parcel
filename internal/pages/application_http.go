@@ -23,16 +23,25 @@ type applicationForm struct {
 
 var androidPackageID = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$`)
 
-func RegisterApplicationRoutes(mux *http.ServeMux, db *sql.DB) {
-	mux.Handle("GET /{$}", catalogHandler(db))
-	mux.Handle("GET /new", templ.Handler(newApplication(applicationForm{})))
-	mux.Handle("POST /new", http.NewCrossOriginProtection().Handler(createApplicationHandler(db)))
-	mux.Handle("GET /apps/{uid}", applicationDetailHandler(db))
-	mux.Handle("GET /apps/{uid}/uploads/{upload}", uploadDetailsHandler(db))
-	mux.Handle("GET /apps/{uid}/uploads/{upload}/download", uploadDownloadHandler(db))
-	registerAPKUploadRoutes(mux, db)
-	registerUploadTokenRoutes(mux, db)
+func RegisterApplicationRoutes(mux *http.ServeMux, db *sql.DB, secureCookies bool) {
+	auth := &browserAuth{db: db, secureCookies: secureCookies, passwordChecks: make(chan struct{}, 4)}
+	protect := http.NewCrossOriginProtection().Handler
+	mux.HandleFunc("GET /login", auth.login)
+	mux.Handle("POST /login", protect(http.HandlerFunc(auth.login)))
 	mux.Handle("POST /api/v1/apps/{uid}/uploads", uploadAPIHandler(db))
+
+	browser := http.NewServeMux()
+	browser.HandleFunc("GET /sessions", auth.sessions)
+	browser.Handle("POST /sessions/{uid}/revoke", protect(http.HandlerFunc(auth.revoke)))
+	browser.Handle("GET /{$}", catalogHandler(db))
+	browser.Handle("GET /new", templ.Handler(newApplication(applicationForm{})))
+	browser.Handle("POST /new", protect(createApplicationHandler(db)))
+	browser.Handle("GET /apps/{uid}", applicationDetailHandler(db))
+	browser.Handle("GET /apps/{uid}/uploads/{upload}", uploadDetailsHandler(db))
+	browser.Handle("GET /apps/{uid}/uploads/{upload}/download", uploadDownloadHandler(db))
+	registerAPKUploadRoutes(browser, db)
+	registerUploadTokenRoutes(browser, db)
+	mux.Handle("/", auth.requireSession(browser))
 }
 
 func catalogHandler(db *sql.DB) http.HandlerFunc {

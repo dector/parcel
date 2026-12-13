@@ -11,7 +11,6 @@ templ newUploadToken(action, back, scope, tokenID, token string) {
 		<section class="application-panel application-form" aria-label="Upload token">
 			<p>Upload access: <strong>{ scope }</strong></p>
 			if token == "" {
-				<p class="application-hint">Anyone who can reach this site can create upload tokens. Use Parcel on a trusted network.</p>
 				<form action={ templ.URL(action) } method="post">
 					<button class="primary application-submit" type="submit">Create upload token</button>
 				</form>
@@ -38,7 +37,6 @@ templ uploadTokensLayout(title string) {
 templ uploadTokenList(tokens []store.UploadToken) {
 	@uploadTokensLayout("Upload tokens") {
 		<section class="application-panel" aria-label="Active upload tokens">
-			<p class="application-hint">Anyone who can reach this site can revoke upload tokens. Keep Parcel on a trusted network.</p>
 			if len(tokens) == 0 {
 				<p>No active upload tokens.</p>
 			} else {

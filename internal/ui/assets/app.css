@@ -29,12 +29,15 @@ button { border: 0; font: inherit; }
 
 .frame { width: 100%; max-width: 1280px; margin-inline: auto; padding-inline: 24px; }
 .app-bar { background: var(--surface-low); }
-.app-bar-inner, .app-bar-start, .brand, .navigation, .upload {
+.app-bar-inner, .app-bar-start, .app-bar-actions, .brand, .navigation, .upload {
   display: flex;
   align-items: center;
 }
 .app-bar-inner { height: 64px; justify-content: space-between; gap: 24px; }
 .app-bar-start { gap: 24px; }
+.app-bar-actions { gap: 12px; }
+.sessions-link { padding: 6px 12px; border-radius: 9999px; color: var(--muted); }
+.sessions-link[aria-current="page"] { background: var(--surface-selected); color: var(--primary); }
 .brand { gap: 10px; font: 600 20px/26px var(--heading); letter-spacing: -.25px; }
 .brand-icon { display: grid; flex: none; place-items: center; }
 .brand-icon { width: 36px; height: 36px; border-radius: 50%; }
@@ -49,6 +52,10 @@ button { border: 0; font: inherit; }
 .upload { gap: 8px; padding: 8px 16px; white-space: nowrap; }
 .icon { display: block; flex: none; }
 
-@media (min-width: 768px) {
+@media (max-width: 399px) {
+  .app-bar-actions .upload { display: none; }
+}
+
+@media (min-width: 880px) {
   .navigation { display: flex; }
 }

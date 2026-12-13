@@ -2,9 +2,11 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
+	"strconv"
 	"time"
 
 	"parcel/internal/pages"
@@ -19,7 +21,24 @@ func main() {
 }
 
 func run() error {
-	db, err := store.Open(context.Background(), "data/data.db")
+	ctx := context.Background()
+	if len(os.Args) > 1 {
+		if len(os.Args) != 3 || os.Args[1] != "create-user" {
+			return fmt.Errorf("usage: parcel [create-user USERNAME]")
+		}
+		return createUser(ctx, os.Args[2])
+	}
+
+	var secureCookies bool
+	if value, ok := os.LookupEnv("PARCEL_SECURE_COOKIES"); ok {
+		var err error
+		secureCookies, err = strconv.ParseBool(value)
+		if err != nil {
+			return fmt.Errorf("PARCEL_SECURE_COOKIES must be true or false")
+		}
+	}
+
+	db, err := store.Open(ctx, databasePath)
 	if err != nil {
 		return err
 	}
@@ -31,7 +50,7 @@ func run() error {
 	}
 
 	mux := http.NewServeMux()
-	pages.RegisterApplicationRoutes(mux, db)
+	pages.RegisterApplicationRoutes(mux, db, secureCookies)
 	mux.Handle("GET /assets/{name}", assets.Handler())
 
 	server := &http.Server{

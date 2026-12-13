@@ -17,28 +17,42 @@ templ appHeader(activePage string) {
 		<div class="app-bar-inner frame">
 			<div class="app-bar-start">
 				<a class="brand" href="/">
-					<span class="brand-icon">@Icon("deployed_code")
-</span>
+					<span class="brand-icon">
+						@Icon("deployed_code")
+					</span>
 					Parcel
 				</a>
-				<nav class="navigation" aria-label="Primary navigation">
-					for _, item := range primaryNav {
-						if item.href != "" {
-							<a
-								href={ templ.URL(item.href) }
-								if item.label == activePage {
-									aria-current="page"
-								}
-							>{ item.label }</a>
-						} else {
-							<span aria-disabled="true">{ item.label }</span>
+				if activePage != "Login" {
+					<nav class="navigation" aria-label="Primary navigation">
+						for _, item := range primaryNav {
+							if item.href != "" {
+								<a
+									href={ templ.URL(item.href) }
+									if item.label == activePage {
+										aria-current="page"
+									}
+								>{ item.label }</a>
+							} else {
+								<span aria-disabled="true">{ item.label }</span>
+							}
 						}
-					}
-				</nav>
+					</nav>
+				}
 			</div>
-			@PrimaryButton("upload", true) {
-				@Icon("upload")
-				Upload Build
+			if activePage != "Login" {
+				<div class="app-bar-actions">
+					<a
+						class="sessions-link"
+						href="/sessions"
+						if activePage == "Sessions" {
+							aria-current="page"
+						}
+					>Sessions</a>
+					@PrimaryButton("upload", true) {
+						@Icon("upload")
+						Upload Build
+					}
+				</div>
 			}
 		</div>
 	</header>

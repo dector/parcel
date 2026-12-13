@@ -12,6 +12,7 @@ require (
 	github.com/detector/go-android-libs v0.0.0-20261212112628-8e84b4b438ed
 	github.com/google/uuid v1.6.0
 	github.com/matoous/go-nanoid/v2 v2.1.0
+	golang.org/x/term v0.45.0
 	modernc.org/sqlite v1.59.0
 )
 

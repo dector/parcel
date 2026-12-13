@@ -1,5 +1,19 @@
 # Parcel
 
+## Login and sessions
+
+From the same working directory you use to run Parcel, create an account:
+
+```sh
+go run ./cmd/parcel create-user alice
+```
+
+Enter a password of at least 3 characters at the hidden prompt. For an installed binary, run `parcel create-user alice` instead. There is no public signup. All accounts have the same access to the catalog, APK downloads, and upload token management. Existing API upload tokens still work without a browser login.
+
+Use **Sessions** in the header to sign out this browser or revoke another session on your account. Sessions have no server-side expiry. Parcel renews the browser cookie when you visit a signed-in page, but clearing cookies or leaving them unused beyond the browser’s lifetime limit can still require signing in again.
+
+Parcel listens on localhost for local HTTP use. For network access, put it behind an HTTPS reverse proxy, set `PARCEL_SECURE_COOKIES=true`, and rate-limit `POST /login` at the proxy. Preserve the public Host header so same-origin form checks work.
+
 ## UI structure
 
 - `internal/ui/`: shared `AppLayout`, header, buttons, and icons.
