@@ -16,6 +16,11 @@ type CatalogApplication struct {
 	LatestVersion BuildVersion
 }
 
+type AppIdentity struct {
+	UID  string `json:"uid"`
+	Name string `json:"name"`
+}
+
 type ApplicationDetails struct {
 	Name, CreatedAt string
 }
@@ -94,6 +99,25 @@ func ListCatalogApplications(ctx context.Context, db *sql.DB) ([]CatalogApplicat
 	for rows.Next() {
 		var app CatalogApplication
 		if err := rows.Scan(&app.UID, &app.Name, &app.LatestVersion.Code, &app.LatestVersion.Name, &app.LatestVersion.UploadedAt); err != nil {
+			return nil, err
+		}
+		apps = append(apps, app)
+	}
+	return apps, rows.Err()
+}
+
+// ListAppIdentities lists all apps for an empty scope, or only the app in scope.
+func ListAppIdentities(ctx context.Context, db *sql.DB, scope string) ([]AppIdentity, error) {
+	rows, err := db.QueryContext(ctx, `SELECT uid, name FROM apps WHERE ? = '' OR uid = ? ORDER BY name, uid`, scope, scope)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	apps := []AppIdentity{}
+	for rows.Next() {
+		var app AppIdentity
+		if err := rows.Scan(&app.UID, &app.Name); err != nil {
 			return nil, err
 		}
 		apps = append(apps, app)

@@ -28,6 +28,11 @@ func RegisterApplicationRoutes(mux *http.ServeMux, db *sql.DB, secureCookies boo
 	protect := http.NewCrossOriginProtection().Handler
 	mux.HandleFunc("GET /login", auth.login)
 	mux.Handle("POST /login", protect(http.HandlerFunc(auth.login)))
+	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		writeUploadAPIJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	})
+	mux.Handle("GET /api/v1/apps", listAppsAPIHandler(db))
 	mux.Handle("POST /api/v1/apps/{uid}/uploads", uploadAPIHandler(db))
 
 	browser := http.NewServeMux()

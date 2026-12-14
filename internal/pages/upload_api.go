@@ -26,26 +26,12 @@ type apiUpload struct {
 func uploadAPIHandler(db *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		privateUploadResponse(w)
-		unauthorized := func() {
-			w.Header().Set("WWW-Authenticate", "Bearer")
-			writeUploadAPIError(w, http.StatusUnauthorized, "invalid_token", "A valid bearer token is required.")
-		}
-		auth := strings.Fields(r.Header.Get("Authorization"))
-		if len(auth) != 2 || !strings.EqualFold(auth[0], "Bearer") {
-			unauthorized()
+		scope, ok := requireUploadToken(w, r, db)
+		if !ok {
 			return
 		}
 		ctx, uid := r.Context(), r.PathValue("uid")
-		scope, err := store.UploadTokenScope(ctx, db, auth[1])
-		switch {
-		case errors.Is(err, sql.ErrNoRows):
-			unauthorized()
-			return
-		case err != nil:
-			log.Printf("check upload token: %v", err)
-			writeUploadAPIError(w, http.StatusInternalServerError, "internal_error", "Could not check the upload token.")
-			return
-		case scope != "" && scope != uid:
+		if scope != "" && scope != uid {
 			writeUploadAPIError(w, http.StatusForbidden, "token_scope", "This token does not allow uploads to this app.")
 			return
 		}
@@ -100,6 +86,42 @@ func uploadAPIHandler(db *sql.DB) http.HandlerFunc {
 				Filename: summary.Filename, SizeBytes: summary.SizeBytes, URL: location,
 			})
 		}
+	}
+}
+
+func requireUploadToken(w http.ResponseWriter, r *http.Request, db *sql.DB) (scope string, ok bool) {
+	auth := strings.Fields(r.Header.Get("Authorization"))
+	if len(auth) == 2 && strings.EqualFold(auth[0], "Bearer") {
+		var err error
+		scope, err = store.UploadTokenScope(r.Context(), db, auth[1])
+		if err == nil {
+			return scope, true
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			log.Printf("check upload token: %v", err)
+			writeUploadAPIError(w, http.StatusInternalServerError, "internal_error", "Could not check the upload token.")
+			return "", false
+		}
+	}
+	w.Header().Set("WWW-Authenticate", "Bearer")
+	writeUploadAPIError(w, http.StatusUnauthorized, "invalid_token", "A valid bearer token is required.")
+	return "", false
+}
+
+func listAppsAPIHandler(db *sql.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		privateUploadResponse(w)
+		scope, ok := requireUploadToken(w, r, db)
+		if !ok {
+			return
+		}
+		apps, err := store.ListAppIdentities(r.Context(), db, scope)
+		if err != nil {
+			log.Printf("list apps for upload token: %v", err)
+			writeUploadAPIError(w, http.StatusInternalServerError, "internal_error", "Could not list apps.")
+			return
+		}
+		writeUploadAPIJSON(w, http.StatusOK, apps)
 	}
 }
 
