@@ -24,6 +24,9 @@ var uploadTokenIDsMigration string
 //go:embed migrations/004_auth.sql
 var authMigration string
 
+//go:embed migrations/005_upload_token_created_at.sql
+var uploadTokenCreatedAtMigration string
+
 // Open creates the database if needed and applies its schema migrations.
 func Open(ctx context.Context, path string) (*sql.DB, error) {
 	path, err := filepath.Abs(path)
@@ -78,7 +81,12 @@ func migrate(ctx context.Context, db *sql.DB) error {
 		if _, err := tx.ExecContext(ctx, authMigration); err != nil {
 			return err
 		}
+		fallthrough
 	case 4:
+		if _, err := tx.ExecContext(ctx, uploadTokenCreatedAtMigration); err != nil {
+			return err
+		}
+	case 5:
 		// The database is already up to date.
 	default:
 		return fmt.Errorf("unsupported schema version %d", version)

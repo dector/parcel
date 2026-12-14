@@ -8,21 +8,25 @@ import (
 )
 
 type UploadToken struct {
-	UID, AppUID, AppName string
+	UID, AppUID, AppName, CreatedAt string
 }
 
 // CreateUploadToken returns the public ID and the secret once. An empty app UID grants access to all apps.
 func CreateUploadToken(ctx context.Context, db *sql.DB, appUID string) (uid, secret string, err error) {
 	secret = "parcel_" + rand.Text()
 	hash := sha256.Sum256([]byte(secret))
-	if err := db.QueryRowContext(ctx, `INSERT INTO upload_tokens (token_hash, app_uid) VALUES (?, NULLIF(?, '')) RETURNING uid`, hash[:], appUID).Scan(&uid); err != nil {
+	err = db.QueryRowContext(ctx, `
+		INSERT INTO upload_tokens (token_hash, app_uid, created_at)
+		VALUES (?, NULLIF(?, ''), strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+		RETURNING uid`, hash[:], appUID).Scan(&uid)
+	if err != nil {
 		return "", "", err
 	}
 	return uid, secret, nil
 }
 
 const uploadTokenDetails = `
-	SELECT t.uid, COALESCE(t.app_uid, ''), COALESCE(a.name, '')
+	SELECT t.uid, COALESCE(t.app_uid, ''), COALESCE(a.name, ''), COALESCE(t.created_at, '')
 	FROM upload_tokens t LEFT JOIN apps a ON t.app_uid = a.uid`
 
 // CountAppUploadTokens counts tokens scoped to the app, excluding Global tokens.
@@ -42,7 +46,7 @@ func ListUploadTokens(ctx context.Context, db *sql.DB, appUID string) ([]UploadT
 	var tokens []UploadToken
 	for rows.Next() {
 		var token UploadToken
-		if err := rows.Scan(&token.UID, &token.AppUID, &token.AppName); err != nil {
+		if err := rows.Scan(&token.UID, &token.AppUID, &token.AppName, &token.CreatedAt); err != nil {
 			return nil, err
 		}
 		tokens = append(tokens, token)
@@ -53,7 +57,7 @@ func ListUploadTokens(ctx context.Context, db *sql.DB, appUID string) ([]UploadT
 func FindUploadToken(ctx context.Context, db *sql.DB, uid string) (UploadToken, error) {
 	var token UploadToken
 	err := db.QueryRowContext(ctx, uploadTokenDetails+` WHERE t.uid = ?`, uid).
-		Scan(&token.UID, &token.AppUID, &token.AppName)
+		Scan(&token.UID, &token.AppUID, &token.AppName, &token.CreatedAt)
 	return token, err
 }
 

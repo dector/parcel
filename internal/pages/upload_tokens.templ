@@ -75,6 +75,11 @@ templ uploadTokenList(tokens []store.UploadToken, appUID, appName string) {
 								<div>
 									<p>Token ID: <code>{ token.UID }</code></p>
 									@uploadTokenScope(token)
+									if token.CreatedAt == "" {
+										<p class="application-hint">Creation date unknown</p>
+									} else {
+										<p class="application-hint">Created <time datetime={ token.CreatedAt }>{ formatApplicationDate(token.CreatedAt) }</time></p>
+									}
 								</div>
 								<a class="application-back" href={ templ.URL(revokeUploadTokenPath(token.UID, appUID)) } aria-label={ "Revoke token " + token.UID }>Revoke</a>
 							</div>
