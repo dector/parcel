@@ -8,11 +8,12 @@ import android.provider.DocumentsContract
 import androidx.core.content.pm.PackageInfoCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import java.io.File
 import java.io.IOException
+import java.io.OutputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -101,7 +102,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
 
   fun back() {
     val current = state.value
-    if (current.downloading || current.app == null) return
+    if (current.downloading || current.installApk != null || current.app == null) return
     operation?.cancel()
     state.update {
       if (current.build != null) {
@@ -112,48 +113,86 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     }
   }
 
-  fun saveApk(uri: Uri) {
+  fun saveApk(uri: Uri) = downloadApk { details ->
+    var complete = false
+    try {
+      val stream = resolver.openOutputStream(uri, "wt") ?: throw IOException("No output stream")
+      stream.use { output -> transferApk(details, output) }
+      complete = true
+      null
+    } finally {
+      if (!complete) {
+        try {
+          DocumentsContract.deleteDocument(resolver, uri)
+        } catch (_: Exception) {
+          // Some document providers do not allow deleting a partial download.
+        }
+      }
+    }
+  }
+
+  fun prepareInstall() = downloadApk(installing = true) { details ->
+    val directory = File(getApplication<Application>().cacheDir, "installer")
+    if (!directory.isDirectory && !directory.mkdirs()) throw IOException("Installer cache unavailable")
+    // Keep recent APKs available while Android's installer may still be reading them.
+    val cutoff = System.currentTimeMillis() - 24 * 60 * 60 * 1000L
+    directory.listFiles { file -> file.name.endsWith(".apk") && file.lastModified() < cutoff }
+      ?.forEach { it.delete() }
+    val file = File.createTempFile("parcel-", ".apk", directory)
+    try {
+      file.outputStream().use { output -> transferApk(details, output) }
+      file
+    } catch (error: Exception) {
+      file.delete()
+      throw error
+    }
+  }
+
+  fun installerHandled(file: File, error: String? = null) {
+    if (state.value.installApk != file) return
+    state.update { it.copy(installApk = null, error = error) }
+    if (error != null) viewModelScope.launch(Dispatchers.IO) { file.delete() }
+  }
+
+  private fun downloadApk(installing: Boolean = false, write: suspend (BuildDetails) -> File?) {
     val current = state.value
     val details = current.details ?: return
-    if (current.busy || current.downloading) return
-    state.update { it.copy(downloading = true, downloadedBytes = 0, downloadTotal = null, downloadSaved = false, error = null) }
+    if (current.busy || current.downloading || current.installApk != null) return
+    state.update {
+      it.copy(
+        downloading = true, installing = installing, downloadedBytes = 0, downloadTotal = null,
+        downloadSaved = false, error = null
+      )
+    }
     operation = viewModelScope.launch {
-      var complete = false
       try {
-        withContext(Dispatchers.IO) {
-          val stream = resolver.openOutputStream(uri, "wt") ?: throw IOException("No output stream")
-          stream.use { output ->
-            var lastUpdate = 0L
-            repository.download(details, output) { bytes, total ->
-              val now = SystemClock.elapsedRealtime()
-              if (bytes == 0L || bytes == total || now - lastUpdate >= 150) {
-                state.update { it.copy(downloadedBytes = bytes, downloadTotal = total) }
-                lastUpdate = now
-              }
-            }
-          }
-          complete = true
-        }
-        state.update { it.copy(downloadSaved = true) }
+        val file = withContext(Dispatchers.IO) { write(details) }
+        state.update { it.copy(downloadSaved = !installing, installApk = file) }
       } catch (error: CancellationException) {
         throw error
-      } catch (error: SessionExpiredException) {
+      } catch (_: SessionExpiredException) {
         showExpiredSession()
       } catch (error: ParcelException) {
         state.update { it.copy(error = error.message) }
       } catch (_: IOException) {
-        showSaveError()
+        showDownloadError(installing)
       } catch (_: SecurityException) {
-        showSaveError()
+        showDownloadError(installing)
       } catch (_: IllegalArgumentException) {
-        showSaveError()
+        showDownloadError(installing)
       } finally {
-        if (!complete) {
-          withContext(NonCancellable + Dispatchers.IO) {
-            runCatching { DocumentsContract.deleteDocument(resolver, uri) }
-          }
-        }
-        state.update { it.copy(downloading = false) }
+        state.update { it.copy(downloading = false, installing = false) }
+      }
+    }
+  }
+
+  private suspend fun transferApk(details: BuildDetails, output: OutputStream) {
+    var lastUpdate = 0L
+    repository.download(details, output) { bytes, total ->
+      val now = SystemClock.elapsedRealtime()
+      if (bytes == 0L || bytes == total || now - lastUpdate >= 150) {
+        state.update { it.copy(downloadedBytes = bytes, downloadTotal = total) }
+        lastUpdate = now
       }
     }
   }
@@ -184,8 +223,10 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     state.value = MainScreenUiState(error = "Your session has expired. Sign in again.")
   }
 
-  private fun showSaveError() {
-    state.update { it.copy(error = "Could not save the APK to that location. Try again.") }
+  private fun showDownloadError(installing: Boolean) {
+    val message = if (installing) "Could not prepare the APK for installation. Try again."
+    else "Could not save the APK to that location. Try again."
+    state.update { it.copy(error = message) }
   }
 
   @Suppress("DEPRECATION") // PackageInfoFlags overload requires API 33.
@@ -214,6 +255,8 @@ data class MainScreenUiState(
   val details: BuildDetails? = null,
   val newerThanInstalled: Boolean = false,
   val downloading: Boolean = false,
+  val installing: Boolean = false,
+  val installApk: File? = null,
   val downloadedBytes: Long = 0,
   val downloadTotal: Long? = null,
   val downloadSaved: Boolean = false,

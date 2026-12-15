@@ -1,6 +1,11 @@
 package space.dector.parcel.ui.main
 
 import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.os.Build
+import android.provider.Settings
+import androidx.core.content.FileProvider
+import androidx.core.net.toUri
 import android.text.format.Formatter
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -32,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -56,14 +62,17 @@ private const val ApkMimeType = "application/vnd.android.package-archive"
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainScreen(viewModel: MainScreenViewModel) {
+  val context = LocalContext.current
   val state by viewModel.uiState.collectAsStateWithLifecycle()
   var username by rememberSaveable { mutableStateOf("") }
   var pendingBuildPath by rememberSaveable { mutableStateOf<String?>(null) }
+  var pendingInstallPath by rememberSaveable { mutableStateOf<String?>(null) }
   val app = state.app
   val build = state.build
   val signedIn = state.configured && state.signedIn
   val canGoBack = signedIn && (app != null || build != null)
-  val navigationLocked = state.downloading || pendingBuildPath != null
+  val navigationLocked = state.downloading || state.installApk != null ||
+    pendingBuildPath != null || pendingInstallPath != null
   val actionsEnabled = !state.busy && !navigationLocked
   var pickerError by remember(build?.path) { mutableStateOf<String?>(null) }
 
@@ -78,6 +87,40 @@ fun MainScreen(viewModel: MainScreenViewModel) {
     ) {
       viewModel.saveApk(uri)
     }
+  }
+
+  val installPermission = rememberLauncherForActivityResult(
+    ActivityResultContracts.StartActivityForResult()
+  ) {
+    val path = pendingInstallPath
+    pendingInstallPath = null
+    val current = viewModel.uiState.value
+    if (path != null && current.signedIn && current.build?.path == path && current.details != null) {
+      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()) {
+        viewModel.prepareInstall()
+      } else {
+        pickerError = "Allow Parcel to install unknown apps in Android settings, or use Save APK."
+      }
+    }
+  }
+
+  LaunchedEffect(state.installApk) {
+    val file = state.installApk ?: return@LaunchedEffect
+    val error = try {
+      val uri = FileProvider.getUriForFile(context, "${context.packageName}.installer", file)
+      context.startActivity(Intent(Intent.ACTION_VIEW).apply {
+        setDataAndType(uri, ApkMimeType)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+      })
+      null
+    } catch (_: ActivityNotFoundException) {
+      "No Android package installer is available. You can still save the APK."
+    } catch (_: SecurityException) {
+      "Android blocked the installer. Check Parcel’s install permission or save the APK."
+    } catch (_: IllegalArgumentException) {
+      "Could not open this APK in the installer. Try downloading it again."
+    }
+    viewModel.installerHandled(file, error)
   }
 
   BackHandler(enabled = canGoBack) {
@@ -168,6 +211,33 @@ fun MainScreen(viewModel: MainScreenViewModel) {
                   enabled = actionsEnabled,
                   onClick = {
                     pickerError = null
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                      !context.packageManager.canRequestPackageInstalls()
+                    ) {
+                      pendingInstallPath = build.path
+                      try {
+                        installPermission.launch(Intent(
+                          Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                          "package:${context.packageName}".toUri()
+                        ))
+                      } catch (_: ActivityNotFoundException) {
+                        pendingInstallPath = null
+                        pickerError = "Android install settings are unavailable. You can still save the APK."
+                      } catch (_: SecurityException) {
+                        pendingInstallPath = null
+                        pickerError = "Android blocked access to install settings. You can still save the APK."
+                      }
+                    } else {
+                      viewModel.prepareInstall()
+                    }
+                  }
+                ) {
+                  Text(if (state.installing) "Downloading APK…" else "Install")
+                }
+                OutlinedButton(
+                  enabled = actionsEnabled,
+                  onClick = {
+                    pickerError = null
                     pendingBuildPath = build.path
                     val filename = build.filename.ifBlank { "build.apk" }
                     try {
@@ -180,7 +250,7 @@ fun MainScreen(viewModel: MainScreenViewModel) {
                     }
                   }
                 ) {
-                  Text(if (state.downloading) "Saving APK…" else "Save APK")
+                  Text(if (state.downloading && !state.installing) "Saving APK…" else "Save APK")
                 }
                 pickerError?.let { ErrorMessage(it) }
               } else if (state.busy) {
@@ -193,7 +263,7 @@ fun MainScreen(viewModel: MainScreenViewModel) {
               }
 
               if (state.downloading) {
-                DownloadProgress(state.downloadedBytes, state.downloadTotal)
+                DownloadProgress(state.downloadedBytes, state.downloadTotal, state.installing)
               } else if (state.downloadSaved) {
                 Text(
                   "APK saved.",
@@ -325,18 +395,19 @@ private fun DetailField(label: String, value: String) {
 }
 
 @Composable
-private fun DownloadProgress(bytes: Long, total: Long?) {
+private fun DownloadProgress(bytes: Long, total: Long?, installing: Boolean) {
   val context = LocalContext.current
   val transferred = bytes.coerceAtLeast(0L)
   Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val action = if (installing) "Downloaded" else "Written"
     val transferredText = Formatter.formatFileSize(context, transferred)
     if (total != null && total > 0) {
       val fraction = (transferred.toDouble() / total).toFloat().coerceIn(0f, 1f)
       LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
-      Text("Written $transferredText of ${Formatter.formatFileSize(context, total)}")
+      Text("$action $transferredText of ${Formatter.formatFileSize(context, total)}")
     } else {
       LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-      Text("Written $transferredText so far")
+      Text("$action $transferredText so far")
     }
   }
 }
