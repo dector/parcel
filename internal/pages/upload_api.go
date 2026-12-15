@@ -7,6 +7,7 @@ import (
 	"log"
 	"mime"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"parcel/internal/store"
@@ -34,6 +35,22 @@ func uploadAPIHandler(db *sql.DB) http.HandlerFunc {
 		if scope != "" && scope != uid {
 			writeUploadAPIError(w, http.StatusForbidden, "token_scope", "This token does not allow uploads to this app.")
 			return
+		}
+		query, err := url.ParseQuery(r.URL.RawQuery)
+		if err != nil {
+			writeUploadAPIError(w, http.StatusBadRequest, "invalid_query", "Could not read the upload query parameters.")
+			return
+		}
+		values, initPackageID := query["init_package_id"]
+		if initPackageID {
+			if len(values) != 1 || values[0] != "true" {
+				writeUploadAPIError(w, http.StatusBadRequest, "invalid_init_package_id", "Use init_package_id=true once to register the APK's package ID.")
+				return
+			}
+			if scope == "" {
+				writeUploadAPIError(w, http.StatusForbidden, "package_init_requires_app_token", "Registering a package ID requires an upload token scoped to this app.")
+				return
+			}
 		}
 
 		if _, err := store.FindApplication(ctx, db, uid); errors.Is(err, sql.ErrNoRows) {
@@ -69,10 +86,12 @@ func uploadAPIHandler(db *sql.DB) http.HandlerFunc {
 		defer removeUploadFile(staged.path)
 		staged.appUID = uid
 
-		uploadUID, err := saveAPK(ctx, db, staged, "", true)
+		uploadUID, err := saveAPK(ctx, db, staged, "", !initPackageID)
 		switch {
-		case errors.Is(err, store.ErrPackageNotRegistered), errors.Is(err, store.ErrPackageExists):
+		case errors.Is(err, store.ErrPackageNotRegistered):
 			writeUploadAPIError(w, http.StatusConflict, "package_not_registered_for_app", "The APK's package ID must already be registered to this app.")
+		case errors.Is(err, store.ErrPackageExists):
+			writeUploadAPIError(w, http.StatusConflict, "package_belongs_to_another_app", "The APK's package ID already belongs to another app.")
 		case err != nil:
 			log.Printf("save API upload: %v", err)
 			writeUploadAPIError(w, http.StatusInternalServerError, "internal_error", "Could not save the APK.")

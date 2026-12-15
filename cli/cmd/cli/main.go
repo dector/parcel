@@ -21,6 +21,7 @@ func main() {
 				ArgsUsage: "APK",
 				Flags: []cli.Flag{
 					&cli.StringFlag{Name: "server", Usage: "Server name for a link that does not specify one"},
+					&cli.BoolFlag{Name: "init-package-id", Usage: "Register the APK's package ID on first upload (requires a token scoped to this app)"},
 				},
 				Action: uploadAPK,
 			},

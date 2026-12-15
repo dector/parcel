@@ -21,7 +21,7 @@ import (
 
 func uploadAPK(ctx context.Context, cmd *cli.Command) error {
 	if cmd.Args().Len() != 1 {
-		return errors.New("usage: parcel upload [--server NAME] APK")
+		return errors.New("usage: parcel upload [--server NAME] [--init-package-id] APK")
 	}
 	uid, linkedServer, err := readRepoConfig(ctx)
 	if err != nil {
@@ -56,7 +56,7 @@ func uploadAPK(ctx context.Context, cmd *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	link, err := postAPK(ctx, base, uid, token, file, info)
+	link, err := postAPK(ctx, base, uid, token, file, info, cmd.Bool("init-package-id"))
 	if err != nil {
 		return fmt.Errorf("upload APK: %w", err)
 	}
@@ -111,7 +111,7 @@ func uploadToken(server string, base *url.URL) (string, error) {
 	return string(token), nil
 }
 
-func postAPK(ctx context.Context, base *url.URL, uid, token string, file *os.File, info os.FileInfo) (string, error) {
+func postAPK(ctx context.Context, base *url.URL, uid, token string, file *os.File, info os.FileInfo, initPackageID bool) (string, error) {
 	// Buffer only the multipart framing, so the APK can stream with a known length.
 	var frame bytes.Buffer
 	form := multipart.NewWriter(&frame)
@@ -128,7 +128,11 @@ func postAPK(ctx context.Context, base *url.URL, uid, token string, file *os.Fil
 	}
 	prefix, suffix := frame.Bytes()[:prefixLen], frame.Bytes()[prefixLen:]
 	body := io.MultiReader(bytes.NewReader(prefix), io.LimitReader(file, info.Size()), bytes.NewReader(suffix))
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, base.JoinPath("api/v1/apps", uid, "uploads").String(), body)
+	endpoint := base.JoinPath("api/v1/apps", uid, "uploads")
+	if initPackageID {
+		endpoint.RawQuery = "init_package_id=true"
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint.String(), body)
 	if err != nil {
 		return "", err
 	}
