@@ -1,0 +1,5 @@
+<resources>
+    <style name="Theme.Parcel" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#1F1D1A</item>
+    </style>
+</resources>

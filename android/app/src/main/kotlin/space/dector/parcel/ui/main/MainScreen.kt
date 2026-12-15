@@ -4,8 +4,6 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
-import androidx.core.content.FileProvider
-import androidx.core.net.toUri
 import android.text.format.Formatter
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -17,6 +15,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -24,8 +24,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -34,8 +34,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,18 +42,20 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import space.dector.parcel.R
-import space.dector.parcel.data.CatalogBuild
 
 private const val ApkMimeType = "application/vnd.android.package-archive"
 
@@ -129,32 +129,21 @@ fun MainScreen(viewModel: MainScreenViewModel) {
 
   Scaffold(
     topBar = {
-      TopAppBar(
-        title = {
-          Text(
-            when {
-              !signedIn -> stringResource(R.string.app_name)
-              build != null -> "Build details"
-              app != null -> "Build history"
-              else -> "Apps"
-            }
-          )
-        },
-        navigationIcon = {
-          if (canGoBack) {
-            TextButton(onClick = viewModel::back, enabled = !navigationLocked) { Text("Back") }
-          }
-        },
-        actions = {
-          if (signedIn && !canGoBack) {
-            TextButton(onClick = viewModel::refresh, enabled = actionsEnabled) { Text("Refresh") }
-            TextButton(onClick = viewModel::signOut, enabled = actionsEnabled) { Text("Sign out") }
-          }
-        }
+      ParcelAppBar(
+        parent = if (!canGoBack) null else if (build != null) "build history" else "catalog",
+        onBack = viewModel::back,
+        backEnabled = !navigationLocked,
+        showCatalogActions = signedIn && !canGoBack,
+        actionsEnabled = actionsEnabled,
+        onRefresh = viewModel::refresh,
+        onSignOut = viewModel::signOut,
       )
     }
   ) { innerPadding ->
-    Column(Modifier.fillMaxSize().padding(innerPadding).imePadding()) {
+    Column(
+      modifier = Modifier.fillMaxSize().padding(innerPadding).imePadding(),
+      horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
       if (state.configured && state.busy && !state.downloading) {
         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
       }
@@ -163,51 +152,48 @@ fun MainScreen(viewModel: MainScreenViewModel) {
       val historyScroll = key(app?.path) { rememberLazyListState() }
       val detailsScroll = key(build?.path) { rememberLazyListState() }
       LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.widthIn(max = 640.dp).fillMaxSize(),
         state = when {
           signedIn && build != null -> detailsScroll
           signedIn && app != null -> historyScroll
           else -> catalogScroll
         },
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        contentPadding = PaddingValues(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         state.error?.let { message -> item(key = "error") { ErrorMessage(message) } }
         when {
           !state.configured -> item(key = "not-configured") {
-            Text("Parcel is not configured.", style = MaterialTheme.typography.titleLarge)
-            Text("A server must be configured before you can sign in.")
+            ScreenHeading("PARCEL WORKSPACE", "Server not configured", mark = true)
+            EmptyPanel("Connection required", "A Parcel server must be configured before you can sign in.")
           }
 
           !signedIn -> item(key = "sign-in") {
             if (state.busy) {
-              Text("Connecting to Parcel…")
+              ScreenHeading("PARCEL WORKSPACE", "Connecting…", mark = true)
             } else {
               SignInForm(username, { username = it }, viewModel::signIn)
             }
           }
 
           build != null -> item(key = "details") {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-              BuildSummary(build)
-              val details = state.details
-              if (details != null) {
-                DetailField("Package ID", details.packageId)
-                details.versionCode?.let { DetailField("Version code", it.toString()) }
-                if (state.newerThanInstalled) {
-                  Surface(
-                    shape = MaterialTheme.shapes.small,
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                  ) {
-                    Text(
-                      "Newer than installed",
-                      modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                      style = MaterialTheme.typography.labelLarge
-                    )
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+              ScreenHeading("APK DETAILS", build.version, app?.name)
+              ParcelPanel {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                  DetailField("APK file", build.filename)
+                  DetailField("Uploaded", uploadedDate(build.uploadedAt, includeTime = true))
+                  state.details?.let { details ->
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    DetailField("Package ID", details.packageId, monospace = true)
+                    details.versionCode?.let { DetailField("Version code", it.toString(), monospace = true) }
                   }
                 }
+              }
+              if (state.details != null) {
+                if (state.newerThanInstalled) UpdateBadge()
                 Button(
+                  modifier = Modifier.fillMaxWidth().sizeIn(minHeight = 52.dp),
                   enabled = actionsEnabled,
                   onClick = {
                     pickerError = null
@@ -232,9 +218,10 @@ fun MainScreen(viewModel: MainScreenViewModel) {
                     }
                   }
                 ) {
-                  Text(if (state.installing) "Downloading APK…" else "Install")
+                  ActionLabel(R.drawable.parcel_download, if (state.installing) "Downloading APK…" else "Install")
                 }
                 OutlinedButton(
+                  modifier = Modifier.fillMaxWidth().sizeIn(minHeight = 48.dp),
                   enabled = actionsEnabled,
                   onClick = {
                     pickerError = null
@@ -254,7 +241,7 @@ fun MainScreen(viewModel: MainScreenViewModel) {
                 }
                 pickerError?.let { ErrorMessage(it) }
               } else if (state.busy) {
-                Text("Loading build details…")
+                EmptyPanel("Loading build details", "Getting package information from Parcel…")
               } else {
                 if (state.error == null) Text("Build details are unavailable.")
                 OutlinedButton(onClick = { viewModel.openBuild(build) }, enabled = actionsEnabled) {
@@ -265,42 +252,44 @@ fun MainScreen(viewModel: MainScreenViewModel) {
               if (state.downloading) {
                 DownloadProgress(state.downloadedBytes, state.downloadTotal, state.installing)
               } else if (state.downloadSaved) {
-                Text(
-                  "APK saved.",
-                  modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                  color = MaterialTheme.colorScheme.primary
-                )
+                Surface(
+                  modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+                  shape = MaterialTheme.shapes.medium,
+                  color = MaterialTheme.colorScheme.tertiaryContainer,
+                  contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                ) {
+                  Column(Modifier.padding(12.dp)) { ActionLabel(R.drawable.parcel_check, "APK saved") }
+                }
               }
             }
           }
 
           app != null -> {
             item(key = "app-heading") {
-              Text(app.name, style = MaterialTheme.typography.headlineSmall)
+              ScreenHeading("BUILD HISTORY", app.name, "APK uploads, newest first.")
             }
             if (state.builds.isEmpty()) {
               item(key = "empty-builds") {
                 when {
-                  state.busy -> Text("Loading builds…")
+                  state.busy -> EmptyPanel("Loading builds", "Getting the latest uploads…")
                   state.error != null -> OutlinedButton(onClick = { viewModel.openApp(app) }) {
                     Text("Retry build history")
                   }
-                  else -> Text("No builds are available for this app.")
+                  else -> EmptyPanel("No builds yet", "APKs will appear here when they’re uploaded.")
                 }
               }
             }
             items(state.builds, key = { "build:${it.path}" }) { row ->
-              Card(
+              CatalogRow(
+                title = row.version,
+                subtitle = "${uploadedDate(row.uploadedAt)} · ${row.filename}",
                 onClick = { viewModel.openBuild(row) },
                 enabled = actionsEnabled,
-                modifier = Modifier.fillMaxWidth()
-              ) {
-                Column(Modifier.padding(16.dp)) { BuildSummary(row) }
-              }
+              )
             }
             if (state.nextPath != null) {
               item(key = "older-builds") {
-                OutlinedButton(onClick = viewModel::loadOlder, enabled = actionsEnabled) {
+                OutlinedButton(onClick = viewModel::loadOlder, enabled = actionsEnabled, modifier = Modifier.fillMaxWidth()) {
                   Text("Load older builds")
                 }
               }
@@ -308,23 +297,17 @@ fun MainScreen(viewModel: MainScreenViewModel) {
           }
 
           else -> {
+            item(key = "catalog-heading") {
+              ScreenHeading("BUILD CATALOG", "Apps", "Choose an app to find and install a build.")
+            }
             if (state.apps.isEmpty()) {
               item(key = "empty-apps") {
-                if (state.busy) Text("Loading apps…")
-                else if (state.error == null) Text("No apps are available.")
+                if (state.busy) EmptyPanel("Loading apps", "Getting your catalog from Parcel…")
+                else if (state.error == null) EmptyPanel("No apps yet", "Apps added to Parcel will appear here.")
               }
             }
             items(state.apps, key = { "app:${it.path}" }) { row ->
-              Card(
-                onClick = { viewModel.openApp(row) },
-                enabled = actionsEnabled,
-                modifier = Modifier.fillMaxWidth()
-              ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                  Text(row.name, style = MaterialTheme.typography.titleMedium)
-                  Text("View builds", style = MaterialTheme.typography.bodyMedium)
-                }
-              }
+              CatalogRow(title = row.name, subtitle = null, onClick = { viewModel.openApp(row) }, enabled = actionsEnabled)
             }
           }
         }
@@ -352,45 +335,56 @@ private fun SignInForm(
     }
   }
 
-  Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    Text("Sign in", style = MaterialTheme.typography.headlineSmall)
-    Text("Sign in to browse apps and save builds.")
-    OutlinedTextField(
-      value = username,
-      onValueChange = onUsernameChange,
-      label = { Text("Username") },
-      singleLine = true,
-      keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-      modifier = Modifier.fillMaxWidth()
-    )
-    OutlinedSecureTextField(
-      state = password,
-      label = { Text("Password") },
-      textObfuscationMode = TextObfuscationMode.Hidden,
-      keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-      onKeyboardAction = { submit() },
-      modifier = Modifier.fillMaxWidth()
-    )
-    Button(onClick = submit, enabled = canSubmit) { Text("Sign in") }
-  }
-}
-
-@Composable
-private fun BuildSummary(build: CatalogBuild) {
-  Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-    Text(build.filename, style = MaterialTheme.typography.titleMedium)
-    if (build.version.isNotBlank()) Text("Version ${build.version}")
-    if (build.uploadedAt.isNotBlank()) {
-      Text("Uploaded ${build.uploadedAt}", style = MaterialTheme.typography.bodyMedium)
+  Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+    ScreenHeading("PARCEL WORKSPACE", "Sign in", "Find and install builds shared by your team.", mark = true)
+    ParcelPanel {
+      Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        OutlinedTextField(
+          value = username,
+          onValueChange = onUsernameChange,
+          label = { Text("Username") },
+          singleLine = true,
+          keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+          modifier = Modifier.fillMaxWidth(),
+          shape = MaterialTheme.shapes.medium,
+        )
+        OutlinedSecureTextField(
+          state = password,
+          label = { Text("Password") },
+          textObfuscationMode = TextObfuscationMode.Hidden,
+          keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+          onKeyboardAction = { submit() },
+          modifier = Modifier.fillMaxWidth(),
+          shape = MaterialTheme.shapes.medium,
+        )
+        Button(onClick = submit, enabled = canSubmit, modifier = Modifier.fillMaxWidth().sizeIn(minHeight = 52.dp)) {
+          Text("Sign in")
+        }
+      }
     }
   }
 }
 
 @Composable
-private fun DetailField(label: String, value: String) {
-  Column {
-    Text(label, style = MaterialTheme.typography.labelLarge)
-    Text(value, style = MaterialTheme.typography.bodyLarge)
+private fun UpdateBadge() {
+  Surface(
+    shape = MaterialTheme.shapes.small,
+    color = MaterialTheme.colorScheme.tertiaryContainer,
+    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+  ) {
+    Text(
+      "Newer than installed",
+      modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+      style = MaterialTheme.typography.labelLarge,
+    )
+  }
+}
+
+@Composable
+private fun DetailField(label: String, value: String, monospace: Boolean = false) {
+  Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(value, style = MaterialTheme.typography.bodyMedium, fontFamily = if (monospace) FontFamily.Monospace else null)
   }
 }
 
