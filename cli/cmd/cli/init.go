@@ -150,7 +150,7 @@ func initRepo(ctx context.Context, cmd *cli.Command) error {
 	if err != nil || !ok {
 		return err
 	}
-	if err := saveRepoConfig(app.UID); err != nil {
+	if err := saveRepoConfig(app.UID, server.name); err != nil {
 		return err
 	}
 	fmt.Printf("Saved %s\n", repoConfigPath)

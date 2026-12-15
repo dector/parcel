@@ -1,10 +1,13 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 
 	"github.com/dector/kdly"
 	"github.com/dector/kdly/pkg/parser"
@@ -82,10 +85,74 @@ func saveManifest(path string, doc *kdly.Document) error {
 	return os.Rename(file.Name(), path)
 }
 
-func saveRepoConfig(uid string) error {
+func readRepoConfig(ctx context.Context) (uid, server string, err error) {
+	dir, err := os.Getwd()
+	if err != nil {
+		return "", "", err
+	}
+	dir, err = filepath.EvalSymlinks(dir)
+	if err != nil {
+		return "", "", err
+	}
+	root := dir
+	git := exec.CommandContext(ctx, "git", "rev-parse", "--show-toplevel")
+	git.Dir = dir
+	if output, err := git.Output(); err == nil {
+		candidate := filepath.Clean(strings.TrimSuffix(string(output), "\n"))
+		if rel, err := filepath.Rel(candidate, dir); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			root = candidate
+		}
+	}
+	for {
+		path := filepath.Join(dir, repoConfigPath)
+		data, err := os.ReadFile(path)
+		if err == nil {
+			doc, err := kdly.Parse(string(data))
+			if err != nil {
+				return "", "", fmt.Errorf("parse %s: %w", path, err)
+			}
+			found := false
+			for _, node := range doc.Nodes {
+				if node.Name != "app" {
+					continue
+				}
+				if found {
+					return "", "", fmt.Errorf("%s must contain only one app", path)
+				}
+				found = true
+				for _, prop := range node.Properties {
+					if prop.Value.Type != kdly.ValueTypeString {
+						continue
+					}
+					switch prop.Key {
+					case "uid":
+						uid = prop.Value.Value
+					case "server":
+						server = prop.Value.Value
+					}
+				}
+			}
+			if uid == "" || strings.ContainsFunc(uid, func(r rune) bool {
+				return !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' || r == '_')
+			}) {
+				return "", "", fmt.Errorf("%s needs a valid app UID", path)
+			}
+			return uid, server, nil
+		}
+		if !errors.Is(err, os.ErrNotExist) {
+			return "", "", err
+		}
+		if dir == root {
+			return "", "", fmt.Errorf("no %s found; run parcel init from your project directory", repoConfigPath)
+		}
+		dir = filepath.Dir(dir)
+	}
+}
+
+func saveRepoConfig(uid, server string) error {
 	doc := &kdly.Document{Document: &parser.Document{Nodes: []kdly.Node{{
 		Name:       "app",
-		Properties: []kdly.Property{stringProperty("uid", uid)},
+		Properties: []kdly.Property{stringProperty("uid", uid), stringProperty("server", server)},
 	}}}}
 	file, err := os.OpenFile(repoConfigPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0644)
 	if err != nil {

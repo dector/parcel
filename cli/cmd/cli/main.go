@@ -15,6 +15,15 @@ func main() {
 		Commands: []*cli.Command{
 			{Name: "+init", Usage: "Add a Parcel server to your global config", Action: initServer},
 			{Name: "init", Usage: "Link the current directory to a Parcel app", Action: initRepo},
+			{
+				Name:      "upload",
+				Usage:     "Upload an APK to the linked app",
+				ArgsUsage: "APK",
+				Flags: []cli.Flag{
+					&cli.StringFlag{Name: "server", Usage: "Server name for a link that does not specify one"},
+				},
+				Action: uploadAPK,
+			},
 		},
 	}
 	if err := cmd.Run(context.Background(), os.Args); err != nil {
