@@ -20,7 +20,12 @@ import (
 )
 
 func uploadAPK(ctx context.Context, cmd *cli.Command) error {
-	if cmd.Args().Len() != 1 {
+	initToken := cmd.Bool("init")
+	if initToken {
+		if cmd.Args().Len() != 0 || cmd.Bool("init-package-id") {
+			return errors.New("usage: parcel upload [--server NAME] --init")
+		}
+	} else if cmd.Args().Len() != 1 {
 		return errors.New("usage: parcel upload [--server NAME] [--init-package-id] APK")
 	}
 	uid, linkedServer, err := readRepoConfig(ctx)
@@ -40,6 +45,10 @@ func uploadAPK(ctx context.Context, cmd *cli.Command) error {
 		return fmt.Errorf("server %q: %w", server.name, err)
 	}
 
+	if initToken {
+		return initUploadToken(ctx, cmd.Writer, server.name, base, uid)
+	}
+
 	file, err := os.Open(cmd.Args().First())
 	if err != nil {
 		return err
@@ -52,7 +61,7 @@ func uploadAPK(ctx context.Context, cmd *cli.Command) error {
 	if !info.Mode().IsRegular() {
 		return errors.New("APK must be a regular file")
 	}
-	token, err := uploadToken(server.name, base)
+	token, err := uploadToken(server.name, base, uid)
 	if err != nil {
 		return err
 	}
@@ -89,15 +98,38 @@ func selectUploadServer(servers []serverConfig, linked, requested string) (serve
 	return serverConfig{}, fmt.Errorf("server %q is not configured; run parcel +init to add it", name)
 }
 
-func uploadToken(server string, base *url.URL) (string, error) {
+func uploadToken(server string, base *url.URL, uid string) (string, error) {
 	if token := strings.TrimSpace(os.Getenv("PARCEL_UPLOAD_TOKEN")); token != "" {
 		return token, nil
 	}
+	path, err := uploadTokenPath(base, uid)
+	if err != nil {
+		return "", err
+	}
+	data, err := os.ReadFile(path)
+	if err == nil {
+		defer clear(data)
+		token := bytes.TrimSpace(data)
+		if len(token) == 0 {
+			return "", errors.New("saved upload token is empty; run parcel upload --init to replace it")
+		}
+		return string(token), nil
+	}
+	if !errors.Is(err, os.ErrNotExist) {
+		return "", fmt.Errorf("read saved upload token: %w", err)
+	}
+	if !term.IsTerminal(int(os.Stdin.Fd())) {
+		return "", errors.New("no saved upload token; set PARCEL_UPLOAD_TOKEN or run parcel upload --init from a terminal")
+	}
+	return promptUploadToken(server, base, uid)
+}
+
+func promptUploadToken(server string, base *url.URL, uid string) (string, error) {
 	fd := int(os.Stdin.Fd())
 	if !term.IsTerminal(fd) {
-		return "", errors.New("set PARCEL_UPLOAD_TOKEN to upload without a terminal")
+		return "", errors.New("an upload token prompt requires a terminal")
 	}
-	fmt.Fprintf(os.Stderr, "Upload token for %q (%s): ", server, base)
+	fmt.Fprintf(os.Stderr, "Upload token for app %q on %q (%s): ", uid, server, base)
 	secret, err := term.ReadPassword(fd)
 	fmt.Fprintln(os.Stderr)
 	defer clear(secret)
