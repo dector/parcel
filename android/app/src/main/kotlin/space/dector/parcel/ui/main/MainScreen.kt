@@ -56,25 +56,21 @@ import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import space.dector.parcel.R
+import space.dector.parcel.data.CatalogApp
+import space.dector.parcel.data.CatalogBuild
 
 private const val ApkMimeType = "application/vnd.android.package-archive"
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainScreen(viewModel: MainScreenViewModel) {
   val context = LocalContext.current
   val state by viewModel.uiState.collectAsStateWithLifecycle()
-  var username by rememberSaveable { mutableStateOf("") }
   var pendingBuildPath by rememberSaveable { mutableStateOf<String?>(null) }
   var pendingInstallPath by rememberSaveable { mutableStateOf<String?>(null) }
-  val app = state.app
-  val build = state.build
-  val signedIn = state.configured && state.signedIn
-  val canGoBack = signedIn && (app != null || build != null)
+  val canGoBack = state.configured && state.signedIn && (state.app != null || state.build != null)
   val navigationLocked = state.downloading || state.installApk != null ||
     pendingBuildPath != null || pendingInstallPath != null
-  val actionsEnabled = !state.busy && !navigationLocked
-  var pickerError by remember(build?.path) { mutableStateOf<String?>(null) }
+  var pickerError by remember(state.build?.path) { mutableStateOf<String?>(null) }
 
   val saveDocument = rememberLauncherForActivityResult(
     ActivityResultContracts.CreateDocument(ApkMimeType)
@@ -127,16 +123,88 @@ fun MainScreen(viewModel: MainScreenViewModel) {
     if (!navigationLocked) viewModel.back()
   }
 
+  MainScreenContent(
+    state = state,
+    navigationLocked = navigationLocked,
+    pickerError = pickerError,
+    onBack = viewModel::back,
+    onRefresh = viewModel::refresh,
+    onSignOut = viewModel::signOut,
+    onSignIn = viewModel::signIn,
+    onOpenApp = viewModel::openApp,
+    onOpenBuild = viewModel::openBuild,
+    onLoadOlder = viewModel::loadOlder,
+    onInstallApk = { build ->
+      pickerError = null
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+        !context.packageManager.canRequestPackageInstalls()
+      ) {
+        pendingInstallPath = build.path
+        try {
+          installPermission.launch(Intent(
+            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+            "package:${context.packageName}".toUri()
+          ))
+        } catch (_: ActivityNotFoundException) {
+          pendingInstallPath = null
+          pickerError = "Android install settings are unavailable. You can still save the APK."
+        } catch (_: SecurityException) {
+          pendingInstallPath = null
+          pickerError = "Android blocked access to install settings. You can still save the APK."
+        }
+      } else {
+        viewModel.prepareInstall()
+      }
+    },
+    onSaveApk = { build ->
+      pickerError = null
+      pendingBuildPath = build.path
+      val filename = build.filename.ifBlank { "build.apk" }
+      try {
+        saveDocument.launch(
+          if (filename.endsWith(".apk", ignoreCase = true)) filename else "$filename.apk"
+        )
+      } catch (_: ActivityNotFoundException) {
+        pendingBuildPath = null
+        pickerError = "No file picker is available to save the APK."
+      }
+    },
+  )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun MainScreenContent(
+  state: MainScreenUiState,
+  navigationLocked: Boolean = false,
+  pickerError: String? = null,
+  onBack: () -> Unit = {},
+  onRefresh: () -> Unit = {},
+  onSignOut: () -> Unit = {},
+  onSignIn: (String, String) -> Unit = { _, _ -> },
+  onOpenApp: (CatalogApp) -> Unit = {},
+  onOpenBuild: (CatalogBuild) -> Unit = {},
+  onLoadOlder: () -> Unit = {},
+  onInstallApk: (CatalogBuild) -> Unit = {},
+  onSaveApk: (CatalogBuild) -> Unit = {},
+) {
+  var username by rememberSaveable { mutableStateOf("") }
+  val app = state.app
+  val build = state.build
+  val signedIn = state.configured && state.signedIn
+  val canGoBack = signedIn && (app != null || build != null)
+  val actionsEnabled = !state.busy && !navigationLocked
+
   Scaffold(
     topBar = {
       ParcelAppBar(
         parent = if (!canGoBack) null else if (build != null) "build history" else "catalog",
-        onBack = viewModel::back,
+        onBack = onBack,
         backEnabled = !navigationLocked,
         showCatalogActions = signedIn && !canGoBack,
         actionsEnabled = actionsEnabled,
-        onRefresh = viewModel::refresh,
-        onSignOut = viewModel::signOut,
+        onRefresh = onRefresh,
+        onSignOut = onSignOut,
       )
     }
   ) { innerPadding ->
@@ -172,7 +240,7 @@ fun MainScreen(viewModel: MainScreenViewModel) {
             if (state.busy) {
               ScreenHeading("PARCEL WORKSPACE", "Connecting…", mark = true)
             } else {
-              SignInForm(username, { username = it }, viewModel::signIn)
+              SignInForm(username, { username = it }, onSignIn)
             }
           }
 
@@ -195,47 +263,14 @@ fun MainScreen(viewModel: MainScreenViewModel) {
                 Button(
                   modifier = Modifier.fillMaxWidth().sizeIn(minHeight = 52.dp),
                   enabled = actionsEnabled,
-                  onClick = {
-                    pickerError = null
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-                      !context.packageManager.canRequestPackageInstalls()
-                    ) {
-                      pendingInstallPath = build.path
-                      try {
-                        installPermission.launch(Intent(
-                          Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                          "package:${context.packageName}".toUri()
-                        ))
-                      } catch (_: ActivityNotFoundException) {
-                        pendingInstallPath = null
-                        pickerError = "Android install settings are unavailable. You can still save the APK."
-                      } catch (_: SecurityException) {
-                        pendingInstallPath = null
-                        pickerError = "Android blocked access to install settings. You can still save the APK."
-                      }
-                    } else {
-                      viewModel.prepareInstall()
-                    }
-                  }
+                  onClick = { onInstallApk(build) },
                 ) {
                   ActionLabel(R.drawable.parcel_download, if (state.installing) "Downloading APK…" else "Install")
                 }
                 OutlinedButton(
                   modifier = Modifier.fillMaxWidth().sizeIn(minHeight = 48.dp),
                   enabled = actionsEnabled,
-                  onClick = {
-                    pickerError = null
-                    pendingBuildPath = build.path
-                    val filename = build.filename.ifBlank { "build.apk" }
-                    try {
-                      saveDocument.launch(
-                        if (filename.endsWith(".apk", ignoreCase = true)) filename else "$filename.apk"
-                      )
-                    } catch (_: ActivityNotFoundException) {
-                      pendingBuildPath = null
-                      pickerError = "No file picker is available to save the APK."
-                    }
-                  }
+                  onClick = { onSaveApk(build) },
                 ) {
                   Text(if (state.downloading && !state.installing) "Saving APK…" else "Save APK")
                 }
@@ -246,7 +281,7 @@ fun MainScreen(viewModel: MainScreenViewModel) {
                 EmptyPanel("Download unavailable", "The APK for this build is unavailable on the Parcel server.")
               } else {
                 if (state.error == null) Text("Build details are unavailable.")
-                OutlinedButton(onClick = { viewModel.openBuild(build) }, enabled = actionsEnabled) {
+                OutlinedButton(onClick = { onOpenBuild(build) }, enabled = actionsEnabled) {
                   Text("Retry details")
                 }
               }
@@ -274,7 +309,7 @@ fun MainScreen(viewModel: MainScreenViewModel) {
               item(key = "empty-builds") {
                 when {
                   state.busy -> EmptyPanel("Loading builds", "Getting the latest uploads…")
-                  state.error != null -> OutlinedButton(onClick = { viewModel.openApp(app) }) {
+                  state.error != null -> OutlinedButton(onClick = { onOpenApp(app) }) {
                     Text("Retry build history")
                   }
                   else -> EmptyPanel("No builds yet", "APKs will appear here when they’re uploaded.")
@@ -286,13 +321,13 @@ fun MainScreen(viewModel: MainScreenViewModel) {
                 title = row.version,
                 subtitle = "${uploadedDate(row.uploadedAt)} · ${row.filename}" +
                   if (row.downloadAvailable) "" else " · APK unavailable",
-                onClick = { viewModel.openBuild(row) },
+                onClick = { onOpenBuild(row) },
                 enabled = actionsEnabled,
               )
             }
             if (state.nextCursor != null) {
               item(key = "older-builds") {
-                OutlinedButton(onClick = viewModel::loadOlder, enabled = actionsEnabled, modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = onLoadOlder, enabled = actionsEnabled, modifier = Modifier.fillMaxWidth()) {
                   Text("Load older builds")
                 }
               }
@@ -310,7 +345,7 @@ fun MainScreen(viewModel: MainScreenViewModel) {
               }
             }
             items(state.apps, key = { "app:${it.path}" }) { row ->
-              CatalogRow(title = row.name, subtitle = null, onClick = { viewModel.openApp(row) }, enabled = actionsEnabled)
+              CatalogRow(title = row.name, subtitle = null, onClick = { onOpenApp(row) }, enabled = actionsEnabled)
             }
           }
         }
