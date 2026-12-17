@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"strconv"
 
 	"github.com/a-h/templ"
 
@@ -30,28 +31,46 @@ func registerUploadTokenRoutes(mux *http.ServeMux, db *sql.DB) {
 	mux.Handle("POST "+uploadTokensPath+"/{tokenID}/revoke", protect(revokeUploadTokenHandler(db)))
 }
 
-func uploadTokensForAppPath(appUID string) string {
-	return withUploadTokenAppFilter(uploadTokensPath, appUID)
+func uploadTokensForAppPath(appUIDs ...string) string {
+	return withUploadTokenAppFilter(uploadTokensPath, appUIDs)
 }
 
-func revokeUploadTokenPath(tokenID, appUID string) string {
-	return withUploadTokenAppFilter(uploadTokensPath+"/"+url.PathEscape(tokenID)+"/revoke", appUID)
+func revokeUploadTokenPath(tokenID string, appUIDs ...string) string {
+	return withUploadTokenAppFilter(uploadTokensPath+"/"+url.PathEscape(tokenID)+"/revoke", appUIDs)
 }
 
-func withUploadTokenAppFilter(path, appUID string) string {
-	if appUID == "" {
+func withUploadTokenAppFilter(path string, appUIDs []string) string {
+	if len(appUIDs) == 0 {
 		return path
 	}
-	return path + "?" + url.Values{"app": {appUID}}.Encode()
+	return path + "?" + url.Values{"app": appUIDs}.Encode()
+}
+
+func uploadTokenAppFilter(r *http.Request) []string {
+	var appUIDs []string
+	seen := make(map[string]bool)
+	for _, uid := range r.URL.Query()["app"] {
+		if uid == "" { // The All checkbox has an empty value.
+			return nil
+		}
+		if !seen[uid] {
+			seen[uid] = true
+			appUIDs = append(appUIDs, uid)
+		}
+	}
+	return appUIDs
 }
 
 func listUploadTokensHandler(db *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		privateUploadResponse(w)
-		appUID := r.URL.Query().Get("app")
-		var appName string
-		if appUID != "" {
-			app, err := store.FindApplication(r.Context(), db, appUID)
+		appUIDs := uploadTokenAppFilter(r)
+		filterLabel := "All"
+		if len(appUIDs) > 1 {
+			filterLabel = strconv.Itoa(len(appUIDs)) + " projects"
+		}
+		for _, uid := range appUIDs {
+			app, err := store.FindApplication(r.Context(), db, uid)
 			if errors.Is(err, sql.ErrNoRows) {
 				http.NotFound(w, r)
 				return
@@ -61,15 +80,23 @@ func listUploadTokensHandler(db *sql.DB) http.HandlerFunc {
 				http.Error(w, "Could not load the application.", http.StatusInternalServerError)
 				return
 			}
-			appName = app.Name
+			if len(appUIDs) == 1 {
+				filterLabel = app.Name
+			}
 		}
-		tokens, err := store.ListUploadTokens(r.Context(), db, appUID)
+		tokens, err := store.ListUploadTokens(r.Context(), db, appUIDs)
 		if err != nil {
 			log.Printf("list upload tokens: %v", err)
 			http.Error(w, "Could not load upload tokens.", http.StatusInternalServerError)
 			return
 		}
-		templ.Handler(uploadTokenList(tokens, appUID, appName)).ServeHTTP(w, r)
+		apps, err := store.ListAppsWithUploadTokens(r.Context(), db)
+		if err != nil {
+			log.Printf("list applications for upload token filter: %v", err)
+			http.Error(w, "Could not load projects for the token filter.", http.StatusInternalServerError)
+			return
+		}
+		templ.Handler(uploadTokenList(tokens, apps, appUIDs, filterLabel)).ServeHTTP(w, r)
 	}
 }
 
@@ -86,7 +113,7 @@ func confirmRevokeUploadTokenHandler(db *sql.DB) http.HandlerFunc {
 			http.Error(w, "Could not load the upload token.", http.StatusInternalServerError)
 			return
 		}
-		templ.Handler(confirmRevokeUploadToken(token, r.URL.Query().Get("app"))).ServeHTTP(w, r)
+		templ.Handler(confirmRevokeUploadToken(token, uploadTokenAppFilter(r))).ServeHTTP(w, r)
 	}
 }
 
@@ -98,7 +125,7 @@ func revokeUploadTokenHandler(db *sql.DB) http.HandlerFunc {
 			http.Error(w, "Could not revoke the upload token.", http.StatusInternalServerError)
 			return
 		}
-		http.Redirect(w, r, uploadTokensForAppPath(r.URL.Query().Get("app")), http.StatusSeeOther)
+		http.Redirect(w, r, uploadTokensForAppPath(uploadTokenAppFilter(r)...), http.StatusSeeOther)
 	}
 }
 

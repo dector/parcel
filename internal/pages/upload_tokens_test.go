@@ -73,6 +73,76 @@ func TestUploadTokenListDates(t *testing.T) {
 	}
 }
 
+func TestUploadTokenProjectFilter(t *testing.T) {
+	ctx := t.Context()
+	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "data.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+
+	createProject := func(name string) string {
+		t.Helper()
+		uid, err := store.CreateApplication(ctx, db, name, "", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return uid
+	}
+	createToken := func(appUID string) string {
+		t.Helper()
+		uid, _, err := store.CreateUploadToken(ctx, db, appUID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return uid
+	}
+	first := createProject("Project One")
+	second := createProject("Project Two")
+	createProject("Project Without Tokens")
+	firstToken := createToken(first)
+	createToken(first)
+	secondToken := createToken(second)
+	globalToken := createToken("")
+
+	get := func(path string) string {
+		t.Helper()
+		w := httptest.NewRecorder()
+		listUploadTokensHandler(db).ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
+		if w.Code != http.StatusOK {
+			t.Fatalf("%s returned %d, want 200", path, w.Code)
+		}
+		return w.Body.String()
+	}
+	all := get(uploadTokensPath)
+	filtered := get(uploadTokensForAppPath(first))
+	for _, want := range []string{`<span>Filter by: All</span>`, `type="checkbox" name="app" value="" checked`, `</svg> New</a>`, `<code>` + globalToken + `</code>`} {
+		if !strings.Contains(all, want) {
+			t.Errorf("unfiltered list is missing %q", want)
+		}
+	}
+	for _, want := range []string{`<span>Filter by: Project One</span>`, `type="checkbox" name="app" value="` + first + `" checked`, `<code>` + firstToken + `</code>`} {
+		if !strings.Contains(filtered, want) {
+			t.Errorf("filtered list is missing %q", want)
+		}
+	}
+	for _, body := range []string{all, filtered} {
+		for _, uid := range []string{first, second} {
+			if count := strings.Count(body, `type="checkbox" name="app" value="`+uid+`"`); count != 1 {
+				t.Errorf("got %d filter checkboxes for %s, want 1", count, uid)
+			}
+		}
+		if strings.Contains(body, "Project Without Tokens") {
+			t.Error("filter includes a project without tokens")
+		}
+	}
+	for _, uid := range []string{secondToken, globalToken} {
+		if strings.Contains(filtered, `<code>`+uid+`</code>`) {
+			t.Errorf("filtered list shows out-of-scope token %s", uid)
+		}
+	}
+}
+
 func TestUploadTokenRevocationDialog(t *testing.T) {
 	ctx := t.Context()
 	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "data.db"))

@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"database/sql"
+	"strings"
 )
 
 type UploadToken struct {
@@ -36,9 +37,38 @@ func CountAppUploadTokens(ctx context.Context, db *sql.DB, appUID string) (int, 
 	return count, err
 }
 
-// ListUploadTokens lists all tokens when appUID is empty, or only tokens scoped to that app.
-func ListUploadTokens(ctx context.Context, db *sql.DB, appUID string) ([]UploadToken, error) {
-	rows, err := db.QueryContext(ctx, uploadTokenDetails+` WHERE (? = '' OR t.app_uid = ?) ORDER BY t.rowid DESC`, appUID, appUID)
+// ListAppsWithUploadTokens lists projects with at least one project-scoped token.
+func ListAppsWithUploadTokens(ctx context.Context, db *sql.DB) ([]AppIdentity, error) {
+	rows, err := db.QueryContext(ctx, `
+		SELECT a.uid, a.name FROM apps a
+		WHERE EXISTS (SELECT 1 FROM upload_tokens t WHERE t.app_uid = a.uid)
+		ORDER BY a.name COLLATE NOCASE, a.uid`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var apps []AppIdentity
+	for rows.Next() {
+		var app AppIdentity
+		if err := rows.Scan(&app.UID, &app.Name); err != nil {
+			return nil, err
+		}
+		apps = append(apps, app)
+	}
+	return apps, rows.Err()
+}
+
+// ListUploadTokens lists all tokens if no projects are selected, or only tokens scoped to those projects.
+func ListUploadTokens(ctx context.Context, db *sql.DB, appUIDs []string) ([]UploadToken, error) {
+	query := uploadTokenDetails
+	args := make([]any, len(appUIDs))
+	if len(appUIDs) > 0 {
+		query += ` WHERE t.app_uid IN (?` + strings.Repeat(", ?", len(appUIDs)-1) + `)`
+		for i, uid := range appUIDs {
+			args[i] = uid
+		}
+	}
+	rows, err := db.QueryContext(ctx, query+` ORDER BY t.rowid DESC`, args...)
 	if err != nil {
 		return nil, err
 	}
