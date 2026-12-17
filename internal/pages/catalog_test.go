@@ -9,12 +9,12 @@ import (
 
 func TestCatalogRendersIconsInline(t *testing.T) {
 	var out strings.Builder
-	if err := Catalog(nil).Render(t.Context(), &out); err != nil {
+	if err := Catalog(nil, false).Render(t.Context(), &out); err != nil {
 		t.Fatal(err)
 	}
 
 	html := out.String()
-	want := len(mockApplications) + 4 // Brand, upload, catalog actions, and New.
+	want := 4 // Brand, upload, catalog actions, and New.
 	if got := strings.Count(html, `<svg class="icon"`); got != want {
 		t.Errorf("catalog rendered %d inline icons, want %d", got, want)
 	}
@@ -23,20 +23,18 @@ func TestCatalogRendersIconsInline(t *testing.T) {
 	}
 }
 
-func TestCatalogShowsStoredAppsBeforeSamples(t *testing.T) {
+func TestCatalogShowsStoredApps(t *testing.T) {
 	apps := []store.CatalogApplication{{UID: "stored-id", Name: "Stored app"}}
 	var out strings.Builder
-	if err := Catalog(apps).Render(t.Context(), &out); err != nil {
+	if err := Catalog(apps, false).Render(t.Context(), &out); err != nil {
 		t.Fatal(err)
 	}
 
 	html := out.String()
-	stored := strings.Index(html, `class="app-row stored-app" href="/apps/stored-id"`)
-	sample := strings.Index(html, `class="app-row selected sample-data"`)
-	if stored < 0 || sample < 0 || stored >= sample {
-		t.Fatal("expected a linked stored app before the grayscale sample rows")
+	if !strings.Contains(html, `class="app-row stored-app" href="/apps/stored-id"`) {
+		t.Fatal("expected a linked stored app")
 	}
-	if !strings.Contains(html[stored:sample], "No APK uploads yet") {
+	if !strings.Contains(html, "No APK uploads yet") {
 		t.Error("stored app without a build should show its upload status")
 	}
 }

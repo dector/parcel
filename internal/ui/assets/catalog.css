@@ -25,7 +25,7 @@ body { padding-bottom: 96px; }
 }
 .catalog-actions-dropdown a { display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 8px; }
 .catalog-actions-dropdown a:hover, .catalog-actions-dropdown a:focus-visible { background: var(--surface-high); }
-.chip[aria-pressed="true"], .selected .app-icon { background: var(--primary); color: var(--on-primary); }
+.chip[aria-current="true"] { background: var(--primary); color: var(--on-primary); }
 .chip, .notes h3 { font: 500 12px/16px "Geist", sans-serif; letter-spacing: .1px; }
 .app-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .app-row, .app-row-start { display: flex; align-items: center; }
@@ -36,9 +36,12 @@ body { padding-bottom: 96px; }
   border-radius: 16px;
   background: var(--surface-low);
 }
-.app-row.selected, .stored-app:hover, .stored-app:focus-visible { background: var(--surface-selected); }
+.stored-app:hover, .stored-app:focus-visible { background: var(--surface-selected); }
 .stored-app { overflow-wrap: anywhere; }
-.app-row-start { min-width: 0; gap: 14px; }
+.app-row-start { flex: 1; min-width: 0; gap: 14px; }
+.app-row-details { flex: 1; min-width: 0; }
+.app-row-meta { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.app-file-count { flex: none; white-space: nowrap; }
 .app-icon {
   display: grid;
   flex: none;
@@ -51,16 +54,7 @@ body { padding-bottom: 96px; }
 }
 .app-name { font: 600 16px/22px var(--heading); letter-spacing: -.1px; }
 .meta { color: var(--muted); font: 400 11px/16px var(--mono); font-variant-numeric: tabular-nums; }
-.channel {
-  flex: none;
-  padding: 2px 10px;
-  border-radius: 9999px;
-  background: #dcfce7;
-  color: #14532d;
-}
-.channel, .eyebrow { font: 500 11px/14px "Geist", sans-serif; letter-spacing: .2px; }
-.channel.beta { background: #7c2d12; color: #ffedd5; }
-.channel.nightly { background: #fef3c7; color: #78350f; }
+.eyebrow { font: 500 11px/14px "Geist", sans-serif; letter-spacing: .2px; }
 
 .inspector { padding: 24px; border-radius: 16px; background: var(--surface-panel); }
 .inspector-heading { display: grid; gap: 4px; }
@@ -76,5 +70,6 @@ body { padding-bottom: 96px; }
 @media (min-width: 1024px) {
   .workspace { grid-template-columns: repeat(12, minmax(0, 1fr)); }
   .applications { grid-column: span 7; }
+  .applications:only-child { grid-column: 1 / -1; }
   .inspector { grid-column: span 5; position: sticky; top: 24px; }
 }

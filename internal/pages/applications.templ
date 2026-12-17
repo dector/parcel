@@ -7,25 +7,21 @@ import (
 	"parcel/internal/ui"
 )
 
-templ applicationList(apps []store.CatalogApplication, samples []application, selected int) {
+templ applicationList(apps []store.CatalogApplication, androidOnly bool) {
 	<section class="applications" aria-labelledby="applications-heading">
 		<div class="applications-heading">
 			<h1 id="applications-heading">Applications</h1>
 			<div class="catalog-controls">
-				<div class="filters" role="group" aria-label="Platform">
-					for _, platform := range []string{"All", "Android", "iOS", "Web"} {
-						<button class="chip" type="button" aria-pressed={ strconv.FormatBool(platform == "All") } disabled>{ platform }</button>
-					}
-				</div>
+				<nav class="filters" aria-label="Platform">
+					<a class="chip" href="/" aria-current={ strconv.FormatBool(!androidOnly) }>All</a>
+					<a class="chip" href="/?platform=android" aria-current={ strconv.FormatBool(androidOnly) }>Android</a>
+				</nav>
 				@catalogActions()
 			</div>
 		</div>
 		<ul class="app-list">
 			for _, app := range apps {
 				@storedApplicationRow(app)
-			}
-			for i, app := range samples {
-				@applicationRow(app, i == selected)
 			}
 		</ul>
 	</section>
@@ -52,33 +48,27 @@ templ storedApplicationRow(app store.CatalogApplication) {
 				<div class="app-icon">
 					@ui.Icon("deployed_code")
 				</div>
-				<div>
+				<div class="app-row-details">
 					<p class="app-name">{ app.Name }</p>
-					<p class="meta">
-						if app.LatestVersion.Code == 0 {
-							No APK uploads yet
-						} else {
-							{ formatBuildVersion(app.LatestVersion) + " · Android · " }
-							@uploadAge(app.LatestVersion.UploadedAt)
-						}
-					</p>
+					<div class="meta app-row-meta">
+						<span>
+							if app.LatestVersion.Code == 0 {
+								No APK uploads yet
+							} else {
+								{ formatBuildVersion(app.LatestVersion) + " · Android · " }
+								@uploadAge(app.LatestVersion.UploadedAt)
+							}
+						</span>
+						<span class="app-file-count">
+							if app.FileCount == 1 {
+								1 file
+							} else {
+								{ strconv.Itoa(app.FileCount) + " files" }
+							}
+						</span>
+					</div>
 				</div>
 			</div>
 		</a>
-	</li>
-}
-
-templ applicationRow(app application, selected bool) {
-	<li class={ "app-row", templ.KV("selected", selected), templ.KV("sample-data", app.sample) }>
-		<div class="app-row-start">
-			<div class="app-icon">
-				@ui.Icon(app.icon)
-			</div>
-			<div>
-				<p class="app-name">{ app.name }</p>
-				<p class="meta">{ app.version } · { app.platform } · { app.updated }</p>
-			</div>
-		</div>
-		<span class={ "channel", templ.KV("beta", app.channel == "Beta"), templ.KV("nightly", app.channel == "Nightly") }>{ app.channel }</span>
 	</li>
 }

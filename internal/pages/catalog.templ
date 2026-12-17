@@ -5,14 +5,11 @@ import (
 	"parcel/internal/ui"
 )
 
-templ Catalog(apps []store.CatalogApplication) {
-	{{ const selected = 0 }}
+templ Catalog(apps []store.CatalogApplication, androidOnly bool) {
 	@ui.AppLayout("Parcel", "Catalog", "/assets/catalog.css") {
 		<main class="workspace frame" id="catalog">
-			@applicationList(apps, mockApplications, selected)
-			if selected < len(mockApplications) {
-				@inspector(mockApplications[selected])
-			}
+			@applicationList(apps, androidOnly)
+			// @inspector(application{}) // Hidden until it can show a real selection.
 		</main>
 		<script src="/assets/catalog.js" defer></script>
 	}

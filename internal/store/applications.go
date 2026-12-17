@@ -13,6 +13,8 @@ var ErrPackageExists = errors.New("Android package ID is already registered")
 
 type CatalogApplication struct {
 	UID, Name     string
+	HasAndroid    bool
+	FileCount     int
 	LatestVersion BuildVersion
 }
 
@@ -77,7 +79,13 @@ func CreateApplication(ctx context.Context, db *sql.DB, name, packageID, label s
 
 func ListCatalogApplications(ctx context.Context, db *sql.DB) ([]CatalogApplication, error) {
 	rows, err := db.QueryContext(ctx, `
-		SELECT apps.uid, apps.name, COALESCE(builds.version_code, 0),
+		SELECT apps.uid, apps.name, EXISTS (
+			SELECT 1 FROM app_platforms p WHERE p.app_uid = apps.uid AND p.platform = 'android'
+		), (
+			SELECT COUNT(*) FROM app_platforms p
+			JOIN builds b ON b.app_platform_uid = p.uid
+			WHERE p.app_uid = apps.uid
+		), COALESCE(builds.version_code, 0),
 		       COALESCE(builds.version_name, ''), COALESCE(uploads.uploaded_at, '')
 		FROM apps
 		LEFT JOIN builds ON builds.uid = (
@@ -98,7 +106,7 @@ func ListCatalogApplications(ctx context.Context, db *sql.DB) ([]CatalogApplicat
 	var apps []CatalogApplication
 	for rows.Next() {
 		var app CatalogApplication
-		if err := rows.Scan(&app.UID, &app.Name, &app.LatestVersion.Code, &app.LatestVersion.Name, &app.LatestVersion.UploadedAt); err != nil {
+		if err := rows.Scan(&app.UID, &app.Name, &app.HasAndroid, &app.FileCount, &app.LatestVersion.Code, &app.LatestVersion.Name, &app.LatestVersion.UploadedAt); err != nil {
 			return nil, err
 		}
 		apps = append(apps, app)

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -57,7 +58,11 @@ func catalogHandler(db *sql.DB) http.HandlerFunc {
 			http.Error(w, "Could not load the catalog.", http.StatusInternalServerError)
 			return
 		}
-		templ.Handler(Catalog(apps)).ServeHTTP(w, r)
+		androidOnly := r.URL.Query().Get("platform") == "android"
+		if androidOnly {
+			apps = slices.DeleteFunc(apps, func(app store.CatalogApplication) bool { return !app.HasAndroid })
+		}
+		templ.Handler(Catalog(apps, androidOnly)).ServeHTTP(w, r)
 	}
 }
 
