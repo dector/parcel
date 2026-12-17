@@ -1,6 +1,7 @@
 import './datastar-1.0.5.js';
 
 const filter = document.querySelector('.upload-token-filter-panel');
+const dropdown = filter.closest('details');
 const [all, ...projects] = filter.querySelectorAll('input[name="app"]');
 const page = filter.elements.namedItem('page');
 const hasUncheckedProjects = () => projects.some((project) => !project.checked);
@@ -31,6 +32,8 @@ filter.addEventListener('formdata', ({ formData }) => {
 });
 
 document.addEventListener('click', (event) => {
+  if (dropdown.open && !dropdown.contains(event.target)) dropdown.open = false;
+
   if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
 
   const pageLink = event.target.closest('a[data-token-page]');
