@@ -14,7 +14,7 @@ func TestCatalogRendersIconsInline(t *testing.T) {
 	}
 
 	html := out.String()
-	want := 4 // Brand, upload, catalog actions, and New.
+	want := 3 // Brand, catalog actions, and New.
 	if got := strings.Count(html, `<svg class="icon"`); got != want {
 		t.Errorf("catalog rendered %d inline icons, want %d", got, want)
 	}
