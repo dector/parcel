@@ -83,7 +83,7 @@ fun MainScreen(viewModel: MainScreenViewModel) {
     pendingBuildPath = null
     val current = viewModel.uiState.value
     if (uri != null && path != null && current.configured && current.signedIn &&
-      current.build?.path == path && current.details != null && !current.downloading
+      current.build?.path == path && current.details?.downloadPath != null && !current.downloading
     ) {
       viewModel.saveApk(uri)
     }
@@ -95,7 +95,7 @@ fun MainScreen(viewModel: MainScreenViewModel) {
     val path = pendingInstallPath
     pendingInstallPath = null
     val current = viewModel.uiState.value
-    if (path != null && current.signedIn && current.build?.path == path && current.details != null) {
+    if (path != null && current.signedIn && current.build?.path == path && current.details?.downloadPath != null) {
       if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()) {
         viewModel.prepareInstall()
       } else {
@@ -186,11 +186,11 @@ fun MainScreen(viewModel: MainScreenViewModel) {
                   state.details?.let { details ->
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     DetailField("Package ID", details.packageId, monospace = true)
-                    details.versionCode?.let { DetailField("Version code", it.toString(), monospace = true) }
+                    DetailField("Version code", details.build.versionCode.toString(), monospace = true)
                   }
                 }
               }
-              if (state.details != null) {
+              if (state.details?.downloadPath != null) {
                 if (state.newerThanInstalled) UpdateBadge()
                 Button(
                   modifier = Modifier.fillMaxWidth().sizeIn(minHeight = 52.dp),
@@ -242,6 +242,8 @@ fun MainScreen(viewModel: MainScreenViewModel) {
                 pickerError?.let { ErrorMessage(it) }
               } else if (state.busy) {
                 EmptyPanel("Loading build details", "Getting package information from Parcel…")
+              } else if (state.details != null) {
+                EmptyPanel("Download unavailable", "The APK for this build is unavailable on the Parcel server.")
               } else {
                 if (state.error == null) Text("Build details are unavailable.")
                 OutlinedButton(onClick = { viewModel.openBuild(build) }, enabled = actionsEnabled) {
@@ -282,12 +284,13 @@ fun MainScreen(viewModel: MainScreenViewModel) {
             items(state.builds, key = { "build:${it.path}" }) { row ->
               CatalogRow(
                 title = row.version,
-                subtitle = "${uploadedDate(row.uploadedAt)} · ${row.filename}",
+                subtitle = "${uploadedDate(row.uploadedAt)} · ${row.filename}" +
+                  if (row.downloadAvailable) "" else " · APK unavailable",
                 onClick = { viewModel.openBuild(row) },
                 enabled = actionsEnabled,
               )
             }
-            if (state.nextPath != null) {
+            if (state.nextCursor != null) {
               item(key = "older-builds") {
                 OutlinedButton(onClick = viewModel::loadOlder, enabled = actionsEnabled, modifier = Modifier.fillMaxWidth()) {
                   Text("Load older builds")

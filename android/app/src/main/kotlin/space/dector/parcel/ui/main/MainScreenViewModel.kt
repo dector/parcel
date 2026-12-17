@@ -67,22 +67,22 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
 
   fun openApp(app: CatalogApp) {
     if (!state.value.signedIn || state.value.busy || state.value.downloading) return
-    state.update { it.copy(app = app, builds = emptyList(), nextPath = null, build = null, details = null) }
+    state.update { it.copy(app = app, builds = emptyList(), nextCursor = null, build = null, details = null) }
     launchRequest {
       val page = repository.builds(app)
-      state.update { it.copy(builds = page.builds.distinctBy(CatalogBuild::path), nextPath = page.nextPath) }
+      state.update { it.copy(builds = page.builds.distinctBy(CatalogBuild::path), nextCursor = page.nextCursor) }
     }
   }
 
   fun loadOlder() {
     val current = state.value
     val app = current.app ?: return
-    val next = current.nextPath ?: return
+    val next = current.nextCursor ?: return
     if (current.busy || current.build != null) return
     launchRequest {
       val page = repository.builds(app, next)
       state.update {
-        it.copy(builds = (it.builds + page.builds).distinctBy(CatalogBuild::path), nextPath = page.nextPath)
+        it.copy(builds = (it.builds + page.builds).distinctBy(CatalogBuild::path), nextCursor = page.nextCursor)
       }
     }
   }
@@ -108,7 +108,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
       if (current.build != null) {
         it.copy(build = null, details = null, newerThanInstalled = false, downloadSaved = false, busy = false, error = null)
       } else {
-        it.copy(app = null, builds = emptyList(), nextPath = null, busy = false, error = null)
+        it.copy(app = null, builds = emptyList(), nextCursor = null, busy = false, error = null)
       }
     }
   }
@@ -157,7 +157,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
   private fun downloadApk(installing: Boolean = false, write: suspend (BuildDetails) -> File?) {
     val current = state.value
     val details = current.details ?: return
-    if (current.busy || current.downloading || current.installApk != null) return
+    if (details.downloadPath == null || current.busy || current.downloading || current.installApk != null) return
     state.update {
       it.copy(
         downloading = true, installing = installing, downloadedBytes = 0, downloadTotal = null,
@@ -231,7 +231,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
 
   @Suppress("DEPRECATION") // PackageInfoFlags overload requires API 33.
   private fun isNewerThanInstalled(details: BuildDetails): Boolean {
-    val available = details.versionCode ?: return false
+    val available = details.build.versionCode
     return try {
       available > PackageInfoCompat.getLongVersionCode(packages.getPackageInfo(details.packageId, 0))
     } catch (_: PackageManager.NameNotFoundException) {
@@ -250,7 +250,7 @@ data class MainScreenUiState(
   val apps: List<CatalogApp> = emptyList(),
   val app: CatalogApp? = null,
   val builds: List<CatalogBuild> = emptyList(),
-  val nextPath: String? = null,
+  val nextCursor: String? = null,
   val build: CatalogBuild? = null,
   val details: BuildDetails? = null,
   val newerThanInstalled: Boolean = false,

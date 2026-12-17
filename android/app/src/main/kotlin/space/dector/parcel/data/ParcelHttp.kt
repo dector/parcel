@@ -16,33 +16,20 @@ import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
-import org.jsoup.Jsoup
-import org.jsoup.nodes.Document
+import org.json.JSONException
+import org.json.JSONObject
+import org.json.JSONTokener
 
 internal class ParcelOrigin private constructor(private val root: URI) {
   val value: String = root.toString()
 
-  fun resolve(reference: String, from: URI = root): URI = resolveOrNull(reference, from)
-    ?: throw ParcelException("The server returned an invalid or off-server link.")
-
-  fun redirect(response: HttpsURLConnection): URI? = response.getHeaderField("Location")
-    ?.let { resolveOrNull(it, response.url.toURI()) }
-
-  private fun resolveOrNull(reference: String, from: URI): URI? {
-    if (reference.isBlank()) return null
-    val ref = parseUri(reference) ?: return null
-    val target = if (reference.startsWith('?')) {
-      parseUri(from.toString().substringBefore('?') + reference) ?: return null
-    } else {
-      from.resolve(ref)
-    }
-    if (!target.scheme.equals("https", ignoreCase = true) || target.rawUserInfo != null ||
-      !target.host.equals(root.host, ignoreCase = true) || target.httpsPort() != root.httpsPort() ||
-      target.rawFragment != null || target.rawPath.orEmpty().startsWith("//")
-    ) return null
-    // Reconstruct from the approved origin, never from a link's authority.
-    val path = target.rawPath.orEmpty().ifEmpty { "/" }
-    return parseUri(value + path + (target.rawQuery?.let { "?$it" } ?: ""))
+  fun resolve(path: String): URI {
+    val ref = parseUri(path) ?: unexpectedResponse()
+    if (!path.startsWith('/') || path.startsWith("//") || ref.rawAuthority != null ||
+      ref.isAbsolute || ref.rawFragment != null
+    ) unexpectedResponse()
+    // Always reconstruct from the approved HTTPS origin, never from a response's authority.
+    return parseUri(value + path) ?: unexpectedResponse()
   }
 
   companion object {
@@ -71,10 +58,11 @@ internal class ParcelHttp(private val origin: ParcelOrigin) {
   // Executed on Dispatchers.IO by the repository. Disconnecting on cancellation is best effort;
   // finite connect/read timeouts and checks between reads/writes also bound non-cooperative I/O.
   suspend fun <T> request(
-    url: URI,
+    path: String,
     session: BrowserSession? = null,
-    form: ByteArray? = null,
-    accept: String = "text/html",
+    method: String = "GET",
+    jsonBody: ByteArray? = null,
+    accept: String = JSON_TYPE,
     consume: (HttpsURLConnection, () -> Unit) -> T,
   ): T = suspendCancellableCoroutine { continuation ->
     val checkActive: () -> Unit = { continuation.context.ensureActive() }
@@ -85,7 +73,7 @@ internal class ParcelHttp(private val origin: ParcelOrigin) {
       if (CookieHandler.getDefault() != null) {
         throw ParcelException("Parcel cannot open a private browser session while global cookies are enabled.")
       }
-      val connection = origin.resolve(url.toString()).toURL().openConnection() as HttpsURLConnection
+      val connection = origin.resolve(path).toURL().openConnection() as HttpsURLConnection
       continuation.invokeOnCancellation {
         Dispatchers.IO.dispatch(EmptyCoroutineContext, Runnable { connection.disconnect() })
       }
@@ -94,18 +82,18 @@ internal class ParcelHttp(private val origin: ParcelOrigin) {
         connection.useCaches = false
         connection.connectTimeout = 15_000
         connection.readTimeout = 30_000
-        connection.requestMethod = if (form == null) "GET" else "POST"
+        connection.requestMethod = method
         connection.setRequestProperty("Accept", accept)
         connection.setRequestProperty("Accept-Encoding", "identity")
         session?.let { connection.setRequestProperty("Cookie", "$SESSION_COOKIE=${it.token}") }
-        if (form != null) {
-          connection.setRequestProperty("Origin", origin.value)
-          connection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
+        if (method == "POST" || method == "DELETE") connection.setRequestProperty("Origin", origin.value)
+        if (jsonBody != null) {
+          connection.setRequestProperty("Content-Type", "$JSON_TYPE; charset=UTF-8")
           connection.doOutput = true
-          connection.setFixedLengthStreamingMode(form.size)
+          connection.setFixedLengthStreamingMode(jsonBody.size)
         }
         checkActive()
-        if (form != null) connection.outputStream.use { it.write(form) }
+        if (jsonBody != null) connection.outputStream.use { it.write(jsonBody) }
         val value = consume(connection, checkActive)
         checkActive()
         value
@@ -116,6 +104,7 @@ internal class ParcelHttp(private val origin: ParcelOrigin) {
     } catch (error: Exception) {
       val safeError = when (error) {
         is ParcelException, is SessionExpiredException -> error
+        is JSONException -> ParcelException("The server returned an unexpected Parcel JSON response.")
         is SSLException -> ParcelException("Could not verify the Parcel server's secure connection. Check its certificate and your device clock.")
         is SocketTimeoutException -> ParcelException("The Parcel server timed out. Try again.")
         is IOException, is SecurityException -> ParcelException("Could not complete the request. Check your connection and try again.")
@@ -126,8 +115,11 @@ internal class ParcelHttp(private val origin: ParcelOrigin) {
   }
 }
 
-internal fun HttpsURLConnection.html(checkActive: () -> Unit): Document {
-  if (mediaType() != "text/html" || !identityEncoding()) unexpectedPage()
+internal const val JSON_TYPE = "application/json"
+private const val MAX_JSON_BYTES = 8 * 1024 * 1024
+
+internal fun HttpsURLConnection.readJson(checkActive: () -> Unit): JSONObject {
+  if (mediaType() != JSON_TYPE || !identityEncoding()) unexpectedResponse()
   val bytes = ByteArrayOutputStream()
   inputStream.use { input ->
     val buffer = ByteArray(16 * 1024)
@@ -135,12 +127,15 @@ internal fun HttpsURLConnection.html(checkActive: () -> Unit): Document {
       checkActive()
       val count = input.read(buffer)
       if (count < 0) break
-      if (bytes.size() + count > 8 * 1024 * 1024) throw ParcelException("The Parcel page is too large.")
+      if (count > MAX_JSON_BYTES - bytes.size()) throw ParcelException("The Parcel response is too large.")
       bytes.write(buffer, 0, count)
     }
   }
   checkActive()
-  return Jsoup.parse(bytes.toByteArray().inputStream(), "UTF-8", url.toString())
+  val json = JSONTokener(bytes.toString("UTF-8"))
+  val value = json.nextValue() as? JSONObject ?: unexpectedResponse()
+  if (json.nextClean() != '\u0000') unexpectedResponse()
+  return value
 }
 
 internal const val APK_TYPE = "application/vnd.android.package-archive"
@@ -212,7 +207,7 @@ internal fun HttpsURLConnection.browserSession(): BrowserSession? {
   return BrowserSession(cookie.value, expiresAt)
 }
 
-internal fun unexpectedPage(): Nothing = throw ParcelException("The server returned an unexpected Parcel page.")
+internal fun unexpectedResponse(): Nothing = throw ParcelException("The server returned an unexpected Parcel response.")
 
 internal fun statusError(status: Int): ParcelException = when (status) {
   403 -> ParcelException("The Parcel server denied this request.")
