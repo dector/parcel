@@ -116,12 +116,12 @@ func TestUploadTokenProjectFilter(t *testing.T) {
 	}
 	all := get(uploadTokensPath)
 	filtered := get(uploadTokensForAppPath(first))
-	for _, want := range []string{`<span>Filter by: All</span>`, `type="checkbox" name="app" value="" checked`, `</svg> New</a>`, `<code>` + globalToken + `</code>`} {
+	for _, want := range []string{`<span id="upload-token-filter-label">Filter by: All</span>`, `type="checkbox" name="app" value="" checked`, `</svg> New</a>`, `<code>` + globalToken + `</code>`} {
 		if !strings.Contains(all, want) {
 			t.Errorf("unfiltered list is missing %q", want)
 		}
 	}
-	for _, want := range []string{`<span>Filter by: Project One</span>`, `type="checkbox" name="app" value="` + first + `" checked`, `<code>` + firstToken + `</code>`} {
+	for _, want := range []string{`<span id="upload-token-filter-label">Filter by: Project One</span>`, `type="checkbox" name="app" value="` + first + `" checked`, `<code>` + firstToken + `</code>`} {
 		if !strings.Contains(filtered, want) {
 			t.Errorf("filtered list is missing %q", want)
 		}
@@ -154,6 +154,59 @@ func TestUploadTokenProjectFilter(t *testing.T) {
 	cleared := get(uploadTokensPath + "?filter=1")
 	if !strings.Contains(cleared, "No projects selected.") || strings.Contains(cleared, `class="upload-token-card"`) || strings.Contains(cleared, ` checked`) {
 		t.Error("applying with every checkbox cleared should show no tokens and no checked options")
+	}
+}
+
+func TestUploadTokenPagination(t *testing.T) {
+	ctx := t.Context()
+	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "data.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	appUID, err := store.CreateApplication(ctx, db, "Paged Project", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var oldest string
+	for i := range 11 {
+		uid, _, err := store.CreateUploadToken(ctx, db, appUID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if i == 0 {
+			oldest = uid
+		}
+	}
+	if _, _, err := store.CreateUploadToken(ctx, db, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	handler := listUploadTokensHandler(db)
+	for _, tc := range []struct {
+		page, count int
+		pageLabel   string
+		datastar    bool
+	}{
+		{1, 10, "Page 1 of 2", false},
+		{2, 1, "Page 2 of 2", true},
+		{99, 1, "Page 2 of 2", true},
+	} {
+		r := httptest.NewRequest(http.MethodGet, uploadTokensPagePath([]string{appUID}, tc.page), nil)
+		if tc.datastar {
+			r.Header.Set("Datastar-Request", "true")
+		}
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		body := w.Body.String()
+		if w.Code != http.StatusOK || !strings.Contains(body, tc.pageLabel) || strings.Count(body, `class="application-panel upload-token-card"`) != tc.count {
+			t.Errorf("page %d: want status 200, %q and %d tokens", tc.page, tc.pageLabel, tc.count)
+		}
+		if tc.datastar {
+			if strings.Contains(body, "<html") || !strings.Contains(body, `id="upload-token-results"`) || !strings.Contains(body, `<code>`+oldest+`</code>`) {
+				t.Errorf("page %d: want only the results patch containing the oldest project token", tc.page)
+			}
+		}
 	}
 }
 
@@ -201,7 +254,7 @@ func TestUploadTokenRevocationDialog(t *testing.T) {
 	}
 
 	filteredPath := uploadTokensForAppPath(appUID)
-	revokePath := revokeUploadTokenPath(tokenUID, appUID)
+	revokePath := revokeUploadTokenPath(tokenUID, []string{appUID}, 1)
 	dialogID := "revoke-upload-token-" + tokenUID
 	filtered := request(http.MethodGet, filteredPath)
 	if filtered.Code != http.StatusOK {

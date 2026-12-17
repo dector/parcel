@@ -58,30 +58,41 @@ func ListAppsWithUploadTokens(ctx context.Context, db *sql.DB) ([]AppIdentity, e
 	return apps, rows.Err()
 }
 
-// ListUploadTokens lists all tokens if no projects are selected, or only tokens scoped to those projects.
-func ListUploadTokens(ctx context.Context, db *sql.DB, appUIDs []string) ([]UploadToken, error) {
-	query := uploadTokenDetails
-	args := make([]any, len(appUIDs))
+type UploadTokenPage struct {
+	Tokens        []UploadToken
+	Number, Total int
+}
+
+// ListUploadTokenPage lists tokens scoped to appUIDs, or all tokens if appUIDs is empty.
+func ListUploadTokenPage(ctx context.Context, db *sql.DB, appUIDs []string, page, pageSize int) (UploadTokenPage, error) {
+	var where string
+	args := make([]any, 0, len(appUIDs)+2)
 	if len(appUIDs) > 0 {
-		query += ` WHERE t.app_uid IN (?` + strings.Repeat(", ?", len(appUIDs)-1) + `)`
-		for i, uid := range appUIDs {
-			args[i] = uid
+		where = ` WHERE t.app_uid IN (?` + strings.Repeat(", ?", len(appUIDs)-1) + `)`
+		for _, uid := range appUIDs {
+			args = append(args, uid)
 		}
 	}
-	rows, err := db.QueryContext(ctx, query+` ORDER BY t.rowid DESC`, args...)
+	var count int
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM upload_tokens t`+where, args...).Scan(&count); err != nil {
+		return UploadTokenPage{}, err
+	}
+	result := UploadTokenPage{Total: max(1, (count+pageSize-1)/pageSize)}
+	result.Number = min(max(1, page), result.Total)
+	args = append(args, pageSize, (result.Number-1)*pageSize)
+	rows, err := db.QueryContext(ctx, uploadTokenDetails+where+` ORDER BY t.rowid DESC LIMIT ? OFFSET ?`, args...)
 	if err != nil {
-		return nil, err
+		return UploadTokenPage{}, err
 	}
 	defer rows.Close()
-	var tokens []UploadToken
 	for rows.Next() {
 		var token UploadToken
 		if err := rows.Scan(&token.UID, &token.AppUID, &token.AppName, &token.CreatedAt, &token.LastUsedAt); err != nil {
-			return nil, err
+			return UploadTokenPage{}, err
 		}
-		tokens = append(tokens, token)
+		result.Tokens = append(result.Tokens, token)
 	}
-	return tokens, rows.Err()
+	return result, rows.Err()
 }
 
 func FindUploadToken(ctx context.Context, db *sql.DB, uid string) (UploadToken, error) {

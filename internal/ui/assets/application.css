@@ -98,9 +98,12 @@
 .upload-token-filter-options input { flex: none; margin: 0; width: 1rem; height: 1rem; accent-color: var(--accent); }
 .upload-token-filter-options label:has(input:checked) { background: var(--surface-selected); }
 .upload-token-filter summary:hover, .upload-token-filter-options label:is(:hover, :focus-within) { background: var(--surface-hover); }
-.upload-token-filter-footer { display: flex; justify-content: flex-end; margin-top: 6px; padding: 6px 2px 2px; border-top: 1px solid var(--surface-high); }
-.upload-token-filter-footer button { padding: 6px 14px; cursor: pointer; }
 .upload-token-new { display: inline-flex; flex: none; align-items: center; gap: 8px; }
+.upload-token-results { display: grid; gap: 16px; }
+.upload-token-pages { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.upload-token-pages > :is(a, [aria-disabled]) { padding: 6px 12px; border: 1px solid var(--surface-high); border-radius: 9999px; text-decoration: none; }
+.upload-token-pages a:hover { background: var(--surface-hover); }
+.upload-token-pages [aria-disabled] { opacity: .6; }
 .upload-token-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .upload-token-card { border: 1px solid var(--surface-high); overflow-wrap: anywhere; }
 .upload-token-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

@@ -14,10 +14,11 @@ import (
 )
 
 const (
-	uploadTokensPath   = "/admin/tokens"
-	newUploadTokenPath = uploadTokensPath + "/new"
-	globalTokenScope   = "global"
-	allProjectsLabel   = "All projects"
+	uploadTokensPath    = "/admin/tokens"
+	newUploadTokenPath  = uploadTokensPath + "/new"
+	globalTokenScope    = "global"
+	allProjectsLabel    = "All projects"
+	uploadTokenPageSize = 10
 )
 
 func registerUploadTokenRoutes(mux *http.ServeMux, db *sql.DB) {
@@ -32,21 +33,37 @@ func registerUploadTokenRoutes(mux *http.ServeMux, db *sql.DB) {
 }
 
 func uploadTokensForAppPath(appUIDs ...string) string {
-	return withUploadTokenAppFilter(uploadTokensPath, appUIDs)
+	return uploadTokensPagePath(appUIDs, 1)
 }
 
-func revokeUploadTokenPath(tokenID string, appUIDs ...string) string {
-	return withUploadTokenAppFilter(uploadTokensPath+"/"+url.PathEscape(tokenID)+"/revoke", appUIDs)
+func uploadTokensPagePath(appUIDs []string, page int) string {
+	return withUploadTokenQuery(uploadTokensPath, appUIDs, page)
 }
 
-func withUploadTokenAppFilter(path string, appUIDs []string) string {
-	if appUIDs == nil {
+func revokeUploadTokenPath(tokenID string, appUIDs []string, page int) string {
+	return withUploadTokenQuery(uploadTokensPath+"/"+url.PathEscape(tokenID)+"/revoke", appUIDs, page)
+}
+
+func withUploadTokenQuery(path string, appUIDs []string, page int) string {
+	query := url.Values{}
+	switch {
+	case len(appUIDs) > 0:
+		query["app"] = appUIDs
+	case appUIDs != nil:
+		query.Set("filter", "1")
+	}
+	if page > 1 {
+		query.Set("page", strconv.Itoa(page))
+	}
+	if len(query) == 0 {
 		return path
 	}
-	if len(appUIDs) == 0 {
-		return path + "?filter=1"
-	}
-	return path + "?" + url.Values{"app": appUIDs}.Encode()
+	return path + "?" + query.Encode()
+}
+
+func uploadTokenPageNumber(r *http.Request) int {
+	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+	return max(1, page)
 }
 
 // A nil filter means All; an empty non-nil filter means no projects are selected.
@@ -72,6 +89,7 @@ func uploadTokenAppFilter(r *http.Request) []string {
 func listUploadTokensHandler(db *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		privateUploadResponse(w)
+		w.Header().Add("Vary", "Datastar-Request")
 		appUIDs := uploadTokenAppFilter(r)
 		filterLabel := "All"
 		if appUIDs != nil && len(appUIDs) == 0 {
@@ -94,15 +112,19 @@ func listUploadTokensHandler(db *sql.DB) http.HandlerFunc {
 				filterLabel = app.Name
 			}
 		}
-		var tokens []store.UploadToken
+		page := store.UploadTokenPage{Number: 1, Total: 1}
 		if appUIDs == nil || len(appUIDs) > 0 {
 			var err error
-			tokens, err = store.ListUploadTokens(r.Context(), db, appUIDs)
+			page, err = store.ListUploadTokenPage(r.Context(), db, appUIDs, uploadTokenPageNumber(r), uploadTokenPageSize)
 			if err != nil {
 				log.Printf("list upload tokens: %v", err)
 				http.Error(w, "Could not load upload tokens.", http.StatusInternalServerError)
 				return
 			}
+		}
+		if r.Header.Get("Datastar-Request") == "true" {
+			templ.Handler(uploadTokenListPatch(page, appUIDs, filterLabel)).ServeHTTP(w, r)
+			return
 		}
 		apps, err := store.ListAppsWithUploadTokens(r.Context(), db)
 		if err != nil {
@@ -110,7 +132,7 @@ func listUploadTokensHandler(db *sql.DB) http.HandlerFunc {
 			http.Error(w, "Could not load projects for the token filter.", http.StatusInternalServerError)
 			return
 		}
-		templ.Handler(uploadTokenList(tokens, apps, appUIDs, filterLabel)).ServeHTTP(w, r)
+		templ.Handler(uploadTokenList(page, apps, appUIDs, filterLabel)).ServeHTTP(w, r)
 	}
 }
 
@@ -127,7 +149,7 @@ func confirmRevokeUploadTokenHandler(db *sql.DB) http.HandlerFunc {
 			http.Error(w, "Could not load the upload token.", http.StatusInternalServerError)
 			return
 		}
-		templ.Handler(confirmRevokeUploadToken(token, uploadTokenAppFilter(r))).ServeHTTP(w, r)
+		templ.Handler(confirmRevokeUploadToken(token, uploadTokenAppFilter(r), uploadTokenPageNumber(r))).ServeHTTP(w, r)
 	}
 }
 
@@ -139,7 +161,7 @@ func revokeUploadTokenHandler(db *sql.DB) http.HandlerFunc {
 			http.Error(w, "Could not revoke the upload token.", http.StatusInternalServerError)
 			return
 		}
-		http.Redirect(w, r, uploadTokensForAppPath(uploadTokenAppFilter(r)...), http.StatusSeeOther)
+		http.Redirect(w, r, uploadTokensPagePath(uploadTokenAppFilter(r), uploadTokenPageNumber(r)), http.StatusSeeOther)
 	}
 }
 
