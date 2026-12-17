@@ -9,6 +9,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,6 +35,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.pullToRefresh
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -208,14 +212,16 @@ internal fun MainScreenContent(
       )
     }
   ) { innerPadding ->
-    Column(
-      modifier = Modifier.fillMaxSize().padding(innerPadding).imePadding(),
-      horizontalAlignment = Alignment.CenterHorizontally,
+    val pullState = rememberPullToRefreshState()
+    Box(
+      modifier = Modifier.fillMaxSize().padding(innerPadding).imePadding().pullToRefresh(
+        isRefreshing = state.refreshing,
+        state = pullState,
+        enabled = signedIn && actionsEnabled,
+        onRefresh = onRefresh,
+      ),
+      contentAlignment = Alignment.TopCenter,
     ) {
-      if (state.configured && state.busy && !state.downloading) {
-        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-      }
-
       val catalogScroll = key(signedIn) { rememberLazyListState() }
       val historyScroll = key(app?.path) { rememberLazyListState() }
       val detailsScroll = key(build?.path) { rememberLazyListState() }
@@ -349,6 +355,12 @@ internal fun MainScreenContent(
             }
           }
         }
+      }
+      if (state.configured && state.busy && !state.downloading && !state.refreshing) {
+        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+      }
+      if (signedIn) {
+        PullToRefreshDefaults.Indicator(state = pullState, isRefreshing = state.refreshing)
       }
     }
   }

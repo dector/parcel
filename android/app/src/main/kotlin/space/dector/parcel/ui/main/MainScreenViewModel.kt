@@ -61,17 +61,21 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
   }
 
   fun refresh() {
-    if (!state.value.signedIn || state.value.busy || state.value.app != null) return
-    launchRequest { showCatalog() }
+    val current = state.value
+    if (!current.signedIn || current.busy || current.downloading || current.installApk != null) return
+    launchRequest(refreshing = true) {
+      when {
+        current.build != null -> showBuildDetails(current.build)
+        current.app != null -> showLatestBuilds(current.app)
+        else -> showCatalog()
+      }
+    }
   }
 
   fun openApp(app: CatalogApp) {
     if (!state.value.signedIn || state.value.busy || state.value.downloading) return
     state.update { it.copy(app = app, builds = emptyList(), nextCursor = null, build = null, details = null) }
-    launchRequest {
-      val page = repository.builds(app)
-      state.update { it.copy(builds = page.builds.distinctBy(CatalogBuild::path), nextCursor = page.nextCursor) }
-    }
+    launchRequest { showLatestBuilds(app) }
   }
 
   fun loadOlder() {
@@ -93,11 +97,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     state.update {
       it.copy(build = build, details = null, newerThanInstalled = false, downloadSaved = false)
     }
-    launchRequest {
-      val details = repository.details(build)
-      val newer = withContext(Dispatchers.IO) { isNewerThanInstalled(details) }
-      state.update { it.copy(details = details, newerThanInstalled = newer) }
-    }
+    launchRequest { showBuildDetails(build) }
   }
 
   fun back() {
@@ -106,9 +106,12 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     operation?.cancel()
     state.update {
       if (current.build != null) {
-        it.copy(build = null, details = null, newerThanInstalled = false, downloadSaved = false, busy = false, error = null)
+        it.copy(
+          build = null, details = null, newerThanInstalled = false, downloadSaved = false,
+          busy = false, refreshing = false, error = null,
+        )
       } else {
-        it.copy(app = null, builds = emptyList(), nextCursor = null, busy = false, error = null)
+        it.copy(app = null, builds = emptyList(), nextCursor = null, busy = false, refreshing = false, error = null)
       }
     }
   }
@@ -197,18 +200,23 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     }
   }
 
-  private fun launchRequest(request: suspend () -> Unit) {
-    state.update { it.copy(busy = true, error = null) }
+  private fun launchRequest(refreshing: Boolean = false, request: suspend () -> Unit) {
+    state.update { it.copy(busy = true, refreshing = refreshing, error = null) }
     operation = viewModelScope.launch {
       try {
         request()
-        state.update { it.copy(busy = false) }
+        state.update { it.copy(busy = false, refreshing = false) }
       } catch (error: CancellationException) {
         throw error
       } catch (_: SessionExpiredException) {
         showExpiredSession()
       } catch (error: IOException) {
-        state.update { it.copy(busy = false, error = (error as? ParcelException)?.message ?: "Could not reach Parcel. Try again.") }
+        state.update {
+          it.copy(
+            busy = false, refreshing = false,
+            error = (error as? ParcelException)?.message ?: "Could not reach Parcel. Try again.",
+          )
+        }
       }
     }
   }
@@ -217,6 +225,17 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     state.update { it.copy(signedIn = true) }
     val apps = repository.catalog()
     state.update { it.copy(apps = apps.distinctBy(CatalogApp::path)) }
+  }
+
+  private suspend fun showLatestBuilds(app: CatalogApp) {
+    val page = repository.builds(app)
+    state.update { it.copy(builds = page.builds.distinctBy(CatalogBuild::path), nextCursor = page.nextCursor) }
+  }
+
+  private suspend fun showBuildDetails(build: CatalogBuild) {
+    val details = repository.details(build)
+    val newer = withContext(Dispatchers.IO) { isNewerThanInstalled(details) }
+    state.update { it.copy(build = details.build, details = details, newerThanInstalled = newer) }
   }
 
   private fun showExpiredSession() {
@@ -246,6 +265,7 @@ data class MainScreenUiState(
   val configured: Boolean = true,
   val signedIn: Boolean = false,
   val busy: Boolean = false,
+  val refreshing: Boolean = false,
   val error: String? = null,
   val apps: List<CatalogApp> = emptyList(),
   val app: CatalogApp? = null,
