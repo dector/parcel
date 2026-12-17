@@ -17,6 +17,7 @@
   --surface-pressed: color-mix(in srgb, var(--surface-selected), white 14%);
   --heading: "Space Grotesk", sans-serif;
   --mono: "Space Mono", monospace;
+  --compact-content-width: 720px;
 }
 
 *, *::before, *::after { box-sizing: border-box; }

@@ -1,4 +1,4 @@
-.application-page { display: grid; max-width: 720px; gap: 20px; padding-block: 24px; }
+.application-page { display: grid; max-width: var(--compact-content-width); gap: 20px; padding-block: 24px; }
 .application-page h1 { font: 700 28px/34px var(--heading); overflow-wrap: anywhere; }
 .application-page h2 { font: 600 18px/24px var(--heading); }
 .application-back { justify-self: start; color: var(--muted); text-decoration: underline; }
