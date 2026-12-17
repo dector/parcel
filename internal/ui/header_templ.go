@@ -15,8 +15,8 @@ type navItem struct {
 
 var primaryNav = []navItem{
 	{label: "Catalog", href: "/#catalog"},
-	{label: "Releases"},
-	{label: "Signing"},
+	// {label: "Releases"},
+	// {label: "Signing"},
 	{label: "Admin", href: "/admin/tokens"},
 }
 
