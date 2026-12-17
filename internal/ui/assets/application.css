@@ -28,10 +28,10 @@
 .application-action { justify-self: start; padding: 10px 16px; cursor: pointer; }
 .application-upload-name { overflow-wrap: anywhere; }
 #apk-upload-form .application-submit:disabled { opacity: .65; cursor: wait; }
-#apk-upload-progress { width: 100%; accent-color: var(--primary); }
+#apk-upload-progress { width: 100%; accent-color: var(--accent); }
 #apk-upload-error:empty { padding: 0; }
-.application-new-package { padding: 8px 12px; border-inline-start: 4px solid var(--primary); background: var(--surface-panel); }
-.application-new-package strong { color: var(--primary); }
+.application-new-package { padding: 8px 12px; border-inline-start: 4px solid var(--accent); background: var(--surface-panel); }
+.application-new-package strong { color: var(--accent); }
 .application-apk-details { display: grid; gap: 8px; margin: 0; }
 .application-apk-details dt { color: var(--muted); }
 .application-apk-details dd { margin: 0; overflow-wrap: anywhere; }

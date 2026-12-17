@@ -50,7 +50,7 @@ body { padding-bottom: 96px; }
   height: 44px;
   border-radius: 16px;
   background: var(--surface-high);
-  color: var(--primary);
+  color: var(--accent);
 }
 .app-name { font: 600 16px/22px var(--heading); letter-spacing: -.1px; }
 .meta { color: var(--muted); font: 400 11px/16px var(--mono); font-variant-numeric: tabular-nums; }
@@ -59,7 +59,7 @@ body { padding-bottom: 96px; }
 .inspector { padding: 24px; border-radius: 16px; background: var(--surface-panel); }
 .inspector-heading { display: grid; gap: 4px; }
 .inspector-heading h2 { font: 600 20px/26px var(--heading); letter-spacing: -.25px; }
-.eyebrow { color: var(--primary); }
+.eyebrow { color: var(--accent); }
 .inspector-panel { display: flex; flex-direction: column; padding: 16px; border-radius: 16px; background: var(--surface-low); }
 .bundle { align-items: center; gap: 8px; overflow-wrap: anywhere; }
 .mock-qr { padding: 8px; border-radius: 12px; background: var(--surface-lowest); }
