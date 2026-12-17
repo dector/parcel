@@ -141,6 +141,20 @@ func TestUploadTokenProjectFilter(t *testing.T) {
 			t.Errorf("filtered list shows out-of-scope token %s", uid)
 		}
 	}
+
+	for _, uid := range []string{first, second} {
+		if !strings.Contains(all, `name="app" value="`+uid+`" checked`) {
+			t.Errorf("All should check project %s", uid)
+		}
+	}
+	selectedAll := get(uploadTokensPath + "?filter=1&app=&app=" + first + "&app=" + second)
+	if !strings.Contains(selectedAll, `<code>`+globalToken+`</code>`) {
+		t.Error("applying All should still include global tokens")
+	}
+	cleared := get(uploadTokensPath + "?filter=1")
+	if !strings.Contains(cleared, "No projects selected.") || strings.Contains(cleared, `class="upload-token-card"`) || strings.Contains(cleared, ` checked`) {
+		t.Error("applying with every checkbox cleared should show no tokens and no checked options")
+	}
 }
 
 func TestUploadTokenRevocationDialog(t *testing.T) {

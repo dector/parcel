@@ -64,10 +64,11 @@ templ uploadTokenActions(apps []store.AppIdentity, appUIDs []string, filterLabel
 				<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
 			</summary>
 			<form class="upload-token-filter-panel" action={ templ.URL(uploadTokensPath) } method="get">
+				<input type="hidden" name="filter" value="1"/>
 				<div class="upload-token-filter-options" role="group" aria-label="Projects">
-					@uploadTokenFilterOption("All", "", len(appUIDs) == 0)
+					@uploadTokenFilterOption("All", "", appUIDs == nil)
 					for _, app := range apps {
-						@uploadTokenFilterOption(app.Name, app.UID, slices.Contains(appUIDs, app.UID))
+						@uploadTokenFilterOption(app.Name, app.UID, appUIDs == nil || slices.Contains(appUIDs, app.UID))
 					}
 				</div>
 				<div class="upload-token-filter-footer">
@@ -96,8 +97,10 @@ templ uploadTokenList(tokens []store.UploadToken, apps []store.AppIdentity, appU
 	@uploadTokensLayout("Upload tokens", uploadTokenActions(apps, appUIDs, filterLabel)) {
 		if len(tokens) == 0 {
 			<section class="application-panel application-hint" aria-label="Active upload tokens">
-				if len(appUIDs) == 0 {
+				if appUIDs == nil {
 					<p>No active upload tokens.</p>
+				} else if len(appUIDs) == 0 {
+					<p>No projects selected.</p>
 				} else {
 					<p>No active upload tokens for the selected projects.</p>
 				}

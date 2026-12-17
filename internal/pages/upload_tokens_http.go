@@ -40,16 +40,24 @@ func revokeUploadTokenPath(tokenID string, appUIDs ...string) string {
 }
 
 func withUploadTokenAppFilter(path string, appUIDs []string) string {
-	if len(appUIDs) == 0 {
+	if appUIDs == nil {
 		return path
+	}
+	if len(appUIDs) == 0 {
+		return path + "?filter=1"
 	}
 	return path + "?" + url.Values{"app": appUIDs}.Encode()
 }
 
+// A nil filter means All; an empty non-nil filter means no projects are selected.
 func uploadTokenAppFilter(r *http.Request) []string {
+	query := r.URL.Query()
 	var appUIDs []string
+	if query.Get("filter") == "1" {
+		appUIDs = []string{}
+	}
 	seen := make(map[string]bool)
-	for _, uid := range r.URL.Query()["app"] {
+	for _, uid := range query["app"] {
 		if uid == "" { // The All checkbox has an empty value.
 			return nil
 		}
@@ -66,7 +74,9 @@ func listUploadTokensHandler(db *sql.DB) http.HandlerFunc {
 		privateUploadResponse(w)
 		appUIDs := uploadTokenAppFilter(r)
 		filterLabel := "All"
-		if len(appUIDs) > 1 {
+		if appUIDs != nil && len(appUIDs) == 0 {
+			filterLabel = "None"
+		} else if len(appUIDs) > 1 {
 			filterLabel = strconv.Itoa(len(appUIDs)) + " projects"
 		}
 		for _, uid := range appUIDs {
@@ -84,11 +94,15 @@ func listUploadTokensHandler(db *sql.DB) http.HandlerFunc {
 				filterLabel = app.Name
 			}
 		}
-		tokens, err := store.ListUploadTokens(r.Context(), db, appUIDs)
-		if err != nil {
-			log.Printf("list upload tokens: %v", err)
-			http.Error(w, "Could not load upload tokens.", http.StatusInternalServerError)
-			return
+		var tokens []store.UploadToken
+		if appUIDs == nil || len(appUIDs) > 0 {
+			var err error
+			tokens, err = store.ListUploadTokens(r.Context(), db, appUIDs)
+			if err != nil {
+				log.Printf("list upload tokens: %v", err)
+				http.Error(w, "Could not load upload tokens.", http.StatusInternalServerError)
+				return
+			}
 		}
 		apps, err := store.ListAppsWithUploadTokens(r.Context(), db)
 		if err != nil {

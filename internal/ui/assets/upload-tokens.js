@@ -1,13 +1,20 @@
 const filter = document.querySelector('.upload-token-filter-panel');
 if (filter) {
-  const all = filter.querySelector('input[value=""]');
-  const projects = [...filter.querySelectorAll('input[name="app"]')].filter((input) => input !== all);
+  const [all, ...projects] = filter.querySelectorAll('input[name="app"]');
+  const hasUncheckedProjects = () => projects.some((project) => !project.checked);
+
+  all.indeterminate = hasUncheckedProjects() && projects.some((project) => project.checked);
 
   filter.addEventListener('change', (event) => {
-    if (event.target === all && all.checked) {
-      for (const project of projects) project.checked = false;
+    if (event.target === all) {
+      // When there are no project rows, All can still toggle global tokens.
+      if (projects.length) all.checked = hasUncheckedProjects();
+      all.indeterminate = false;
+      for (const project of projects) project.checked = all.checked;
+    } else {
+      all.checked = !hasUncheckedProjects();
+      all.indeterminate = !all.checked && projects.some((project) => project.checked);
     }
-    all.checked = !projects.some((project) => project.checked);
   });
 }
 
