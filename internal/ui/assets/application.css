@@ -55,3 +55,15 @@
 .application-upload-download { display: inline-flex; align-self: center; align-items: center; gap: 8px; margin: 8px 12px; }
 .application-upload-download svg { flex: none; }
 .application-upload-pages { display: flex; flex-wrap: wrap; gap: 16px; }
+
+.upload-tokens-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.upload-token-new { display: inline-flex; flex: none; align-items: center; gap: 8px; }
+.upload-token-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.upload-token-card { border: 1px solid var(--surface-high); overflow-wrap: anywhere; }
+.upload-token-identity { display: grid; min-width: 0; gap: 4px; }
+.upload-token-identity code { font: 700 16px/24px var(--mono); }
+.upload-token-scope { justify-self: start; padding: 3px 10px; border-radius: 12px; background: var(--surface-selected); color: var(--accent); font-size: 13px; }
+.upload-token-scope a { color: inherit; }
+.upload-token-revoke { padding: 6px 12px; border: 1px solid var(--surface-high); border-radius: 9999px; text-decoration: none; }
+.upload-token-revoke:hover { background: var(--surface-hover); }
+.upload-token-dates { display: flex; flex-wrap: wrap; column-gap: 24px; row-gap: 4px; padding-top: 12px; border-top: 1px solid var(--surface-high); font-size: 13px; }

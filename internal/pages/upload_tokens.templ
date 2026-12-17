@@ -6,7 +6,7 @@ import (
 )
 
 templ newUploadToken(apps []store.CatalogApplication, formError string) {
-	@uploadTokensLayout("New upload token") {
+	@uploadTokensLayout("New upload token", nil) {
 		<form class="application-panel application-form" action={ templ.URL(newUploadTokenPath) } method="post">
 			if formError != "" {
 				<p class="application-error" role="alert">{ formError }</p>
@@ -28,7 +28,7 @@ templ newUploadToken(apps []store.CatalogApplication, formError string) {
 }
 
 templ createdUploadToken(scope, tokenID, token string) {
-	@uploadTokensLayout("Upload token created") {
+	@uploadTokensLayout("Upload token created", nil) {
 		<section class="application-panel application-form" aria-label="Upload token">
 			<p>Scope: <strong>{ scope }</strong></p>
 			<p>Token ID: <code>{ tokenID }</code></p>
@@ -40,78 +40,96 @@ templ createdUploadToken(scope, tokenID, token string) {
 	}
 }
 
-templ uploadTokensLayout(title string) {
+templ uploadTokensLayout(title string, action templ.Component) {
 	@ui.AppLayout(title+" · Parcel", "Admin", "/assets/application.css") {
 		<main class="frame application-page">
-			<h1>{ title }</h1>
+			<header class="upload-tokens-heading">
+				<h1>{ title }</h1>
+				if action != nil {
+					@action
+				}
+			</header>
 			{ children... }
 		</main>
 	}
 }
 
+templ newUploadTokenAction() {
+	<a class="primary application-action upload-token-new" href={ templ.URL(newUploadTokenPath) }>
+		<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-plus" aria-hidden="true">
+			<path d="M5 12h14"></path>
+			<path d="M12 5v14"></path>
+		</svg>
+		New token
+	</a>
+}
+
 templ uploadTokenList(tokens []store.UploadToken, appUID, appName string) {
-	@uploadTokensLayout("Upload tokens") {
+	@uploadTokensLayout("Upload tokens", newUploadTokenAction()) {
 		if appUID != "" {
 			<div class="application-actions">
 				<p>Scope: <strong>{ appName }</strong></p>
 				<a class="application-back" href={ templ.URL(uploadTokensPath) }>Show all tokens</a>
 			</div>
 		}
-		<div class="application-actions">
-			<a class="primary application-action" href={ templ.URL(newUploadTokenPath) }>New upload token</a>
-		</div>
-		<section class="application-panel" aria-label="Active upload tokens">
-			if len(tokens) == 0 {
+		if len(tokens) == 0 {
+			<section class="application-panel application-hint" aria-label="Active upload tokens">
 				if appUID == "" {
 					<p>No active upload tokens.</p>
 				} else {
 					<p>No active upload tokens for this app.</p>
 				}
-			} else {
-				<ul class="application-records">
-					for _, token := range tokens {
-						<li>
-							<div class="application-section-heading">
-								<div>
-									<p>Token ID: <code>{ token.UID }</code></p>
+			</section>
+		} else {
+			<ul class="upload-token-list" aria-label="Active upload tokens">
+				for _, token := range tokens {
+					<li class="application-panel upload-token-card">
+						<div class="application-section-heading">
+							<div class="upload-token-identity">
+								<span class="application-hint">Token ID</span>
+								<code>{ token.UID }</code>
+								<p class="upload-token-scope">
+									{ "Scope: " }
 									@uploadTokenScope(token)
-									if token.CreatedAt == "" {
-										<p class="application-hint">Creation date unknown</p>
-									} else {
-										<p class="application-hint">Created <time datetime={ token.CreatedAt }>{ formatApplicationDate(token.CreatedAt) }</time></p>
-									}
-									if token.LastUsedAt == "" {
-										<p class="application-hint">Last used: Not recorded</p>
-									} else {
-										<p class="application-hint">Last used: <time datetime={ token.LastUsedAt }>{ formatApplicationDate(token.LastUsedAt) }</time></p>
-									}
-								</div>
-								<a class="application-back" href={ templ.URL(revokeUploadTokenPath(token.UID, appUID)) } aria-label={ "Revoke token " + token.UID }>Revoke</a>
+								</p>
 							</div>
-						</li>
-					}
-				</ul>
-			}
-		</section>
+							<a class="application-back upload-token-revoke" href={ templ.URL(revokeUploadTokenPath(token.UID, appUID)) } aria-label={ "Revoke token " + token.UID }>Revoke</a>
+						</div>
+						<div class="application-hint upload-token-dates">
+							if token.CreatedAt == "" {
+								<p>Creation date unknown</p>
+							} else {
+								<p>Created <time datetime={ token.CreatedAt }>{ formatApplicationDate(token.CreatedAt) }</time></p>
+							}
+							if token.LastUsedAt == "" {
+								<p>Last used: Not recorded</p>
+							} else {
+								<p>Last used: <time datetime={ token.LastUsedAt }>{ formatApplicationDate(token.LastUsedAt) }</time></p>
+							}
+						</div>
+					</li>
+				}
+			</ul>
+		}
 	}
 }
 
 templ uploadTokenScope(token store.UploadToken) {
-	<p>
-		{ "Scope: " }
-		if token.AppUID == "" {
-			Global
-		} else {
-			<a class="application-back" href={ templ.URL(applicationPath(token.AppUID)) }>{ token.AppName }</a>
-		}
-	</p>
+	if token.AppUID == "" {
+		Global
+	} else {
+		<a class="application-back" href={ templ.URL(applicationPath(token.AppUID)) }>{ token.AppName }</a>
+	}
 }
 
 templ confirmRevokeUploadToken(token store.UploadToken, appUID string) {
-	@uploadTokensLayout("Revoke upload token?") {
+	@uploadTokensLayout("Revoke upload token?", nil) {
 		<section class="application-panel" aria-label="Confirm revocation">
 			<p>Token ID: <code>{ token.UID }</code></p>
-			@uploadTokenScope(token)
+			<p>
+				{ "Scope: " }
+				@uploadTokenScope(token)
+			</p>
 			<p>Clients using this token won’t be able to start new uploads. This can’t be undone.</p>
 			<form class="application-actions" action={ templ.URL(revokeUploadTokenPath(token.UID, appUID)) } method="post">
 				<button class="primary application-action" type="submit">Revoke token</button>
