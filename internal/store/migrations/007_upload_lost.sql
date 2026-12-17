@@ -1,0 +1,3 @@
+ALTER TABLE uploads ADD COLUMN lost INTEGER NOT NULL DEFAULT 0 CHECK (lost IN (0, 1));
+
+PRAGMA user_version = 7;

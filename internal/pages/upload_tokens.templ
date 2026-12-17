@@ -46,6 +46,7 @@ templ createdUploadToken(scope, tokenID, token string) {
 templ uploadTokensLayout(title string, action templ.Component) {
 	@ui.AppLayout(title+" · Parcel", "Admin", "/assets/application.css") {
 		<main class="frame application-page">
+			@adminNav("tokens")
 			<header class="upload-tokens-heading">
 				<h1>{ title }</h1>
 				if action != nil {
@@ -182,7 +183,7 @@ templ revokeUploadTokenDialog(token store.UploadToken, appUIDs []string, page in
 			@revokeUploadTokenDetails(token, dialogID+"-warning")
 			<form class="application-actions" action={ templ.URL(revokeUploadTokenPath(token.UID, appUIDs, page)) } method="post">
 				<button class="application-action application-cancel" type="submit" formmethod="dialog" autofocus>Cancel</button>
-				<button class="primary application-action upload-token-danger" type="submit">Revoke token</button>
+				<button class="primary application-action application-danger" type="submit">Revoke token</button>
 			</form>
 		</div>
 	</dialog>
@@ -204,7 +205,7 @@ templ confirmRevokeUploadToken(token store.UploadToken, appUIDs []string, page i
 			@revokeUploadTokenDetails(token, "revoke-token-warning")
 			<form class="application-actions" action={ templ.URL(revokeUploadTokenPath(token.UID, appUIDs, page)) } method="post">
 				<a class="application-back" href={ templ.URL(uploadTokensPagePath(appUIDs, page)) }>Cancel</a>
-				<button class="primary application-action upload-token-danger" type="submit">Revoke token</button>
+				<button class="primary application-action application-danger" type="submit">Revoke token</button>
 			</form>
 		</section>
 	}

@@ -1,0 +1,50 @@
+.maintenance-heading { display: grid; gap: 4px; }
+.maintenance-card { grid-template-columns: auto 1fr auto; align-items: center; gap: 16px; border: 1px solid var(--surface-high); }
+.maintenance-card p { margin-top: 2px; }
+.maintenance-dialog { width: min(660px, calc(100% - 24px)); max-height: calc(100% - 24px); }
+.maintenance-dialog[open] { display: flex; flex-direction: column; overflow: hidden; }
+#cleanup-stage, #cleanup-stage > form, .maintenance-report { display: flex; flex-direction: column; min-height: 0; }
+.maintenance-dialog-header, .maintenance-steps, .maintenance-footer { flex: none; }
+.maintenance-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.maintenance-dialog h2 { font: 700 22px/28px var(--heading); }
+.maintenance-dialog h3 { font: 600 18px/24px var(--heading); }
+.maintenance-dialog-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px 10px; }
+.maintenance-close { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--surface-high); color: var(--text); font-size: 24px; cursor: pointer; }
+.maintenance-close:enabled:hover { background: var(--surface-hover); }
+.maintenance-steps { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 0; padding: 0 20px 12px; border-bottom: 1px solid var(--surface-high); list-style: none; }
+.maintenance-steps li { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 8px; color: var(--muted); }
+.maintenance-steps li span { display: grid; flex: none; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--surface-high); font: 700 11px/1 var(--mono); }
+.maintenance-steps [aria-current="step"] { background: var(--surface-selected); color: var(--accent); font-weight: 500; }
+.maintenance-steps [aria-current="step"] span { background: var(--primary); color: var(--on-primary); }
+.maintenance-body { display: grid; align-content: start; gap: 10px; min-height: 0; overflow: auto; scrollbar-color: var(--surface-selected) var(--surface-lowest); padding: 16px 20px 20px; }
+.maintenance-body h3:focus { outline: none; }
+.maintenance-option { display: flex; align-items: flex-start; gap: 12px; min-width: 0; padding: 10px 12px; border-radius: 8px; background: var(--surface-panel); cursor: pointer; }
+.maintenance-body > .maintenance-option { margin-top: 4px; }
+.maintenance-option:is(:hover, :focus-within) { background: var(--surface-hover); }
+.maintenance-option input { flex: none; width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--accent); }
+.maintenance-option span, .maintenance-issue { display: grid; min-width: 0; gap: 2px; }
+.maintenance-body small { color: var(--muted); font-size: 12px; }
+.maintenance-body code { font-family: var(--mono); overflow-wrap: anywhere; }
+.maintenance-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-top: 4px; color: var(--muted); }
+.maintenance-toolbar p { color: var(--accent); font-weight: 500; }
+.maintenance-toolbar label { display: flex; align-items: center; gap: 8px; }
+.maintenance-toolbar select { min-height: 36px; padding: 5px 8px; border: 1px solid var(--surface-high); border-radius: 8px; background: var(--surface-lowest); color: var(--text); font: inherit; }
+.maintenance-results { display: grid; align-content: start; gap: 12px; padding: 8px; border: 1px solid var(--surface-high); border-radius: 12px; background: var(--surface-lowest); }
+.maintenance-group h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; padding-inline: 4px; font: 600 14px/20px var(--heading); }
+.maintenance-group h4 span { padding: 0 7px; border-radius: 9999px; background: var(--surface-high); color: var(--muted); font: 400 12px/20px var(--mono); }
+.maintenance-group ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.maintenance-issue { padding: 8px 12px; border-radius: 8px; background: var(--surface-panel); }
+.maintenance-footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--surface-high); background: var(--surface-low); }
+.maintenance-dialog button:disabled { opacity: .6; cursor: not-allowed; }
+.maintenance-totals { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0; }
+.maintenance-totals div { display: grid; gap: 4px; padding: 10px; border-radius: 8px; background: var(--surface-panel); }
+.maintenance-totals dt { color: var(--muted); }
+.maintenance-totals dd { margin: 0; font: 700 22px/26px var(--heading); }
+
+@media (max-width: 520px) {
+  .maintenance-card { grid-template-columns: auto 1fr; gap: 12px; }
+  .maintenance-card button { grid-column: 2; }
+  .maintenance-totals { grid-template-columns: repeat(2, 1fr); }
+}
+
+.maintenance-dialog :is(select, input):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

@@ -36,7 +36,12 @@ templ savedUploadDetails(appUID string, upload store.UploadDetails) {
 					<dd><time datetime={ upload.Version.UploadedAt } data-local-time="seconds">{ formatUploadTimestamp(upload.Version.UploadedAt) }</time></dd>
 				</div>
 			</dl>
-			<a class="primary application-action" href={ templ.URL(savedUploadPath(appUID, upload.UID) + "/download") }>Download APK</a>
+			if upload.Lost {
+				<span class="upload-lost-badge">Lost</span>
+				<p class="application-hint">The APK is missing from storage. This upload is kept for reference and can’t be downloaded.</p>
+			} else {
+				<a class="primary application-action" href={ templ.URL(savedUploadPath(appUID, upload.UID) + "/download") }>Download APK</a>
+			}
 		</section>
 	}
 }

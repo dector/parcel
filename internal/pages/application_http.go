@@ -47,6 +47,7 @@ func RegisterApplicationRoutes(mux *http.ServeMux, db *sql.DB) {
 	browser.Handle("GET /apps/{uid}/uploads/{upload}/download", uploadDownloadHandler(db))
 	registerAPKUploadRoutes(browser, db)
 	registerUploadTokenRoutes(browser, db)
+	registerMaintenanceRoutes(browser, db)
 	mux.Handle("/", auth.requireSession(browser))
 }
 

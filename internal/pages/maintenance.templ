@@ -1,0 +1,237 @@
+package pages
+
+import (
+	"strconv"
+	"time"
+
+	"parcel/internal/ui"
+)
+
+templ adminNav(active string) {
+	<nav class="admin-nav" aria-label="Admin sections">
+		<a
+			href={ templ.URL(uploadTokensPath) }
+			if active == "tokens" {
+				aria-current="page"
+			}
+		>Upload tokens</a>
+		<a
+			href={ templ.URL(maintenancePath) }
+			if active == "maintenance" {
+				aria-current="page"
+			}
+		>Maintenance</a>
+	</nav>
+}
+
+templ maintenancePage() {
+	@ui.AppLayout("Maintenance · Parcel", "Admin", "/assets/application.css", "/assets/maintenance.css") {
+		<main class="frame application-page">
+			@adminNav("maintenance")
+			<header class="maintenance-heading">
+				<h1>Maintenance</h1>
+				<p class="application-hint">Inspect Parcel’s storage and review changes before applying them.</p>
+			</header>
+			<section class="application-panel maintenance-card" aria-labelledby="maintenance-storage-title">
+				<span class="application-avatar">
+					<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon" aria-hidden="true">
+						<path d="m16 22-1-4"></path>
+						<path d="M19 14a1 1 0 0 0 1-1v-1a2 2 0 0 0-2-2h-3a1 1 0 0 1-1-1V4a2 2 0 0 0-4 0v5a1 1 0 0 1-1 1H6a2 2 0 0 0-2 2v1a1 1 0 0 0 1 1"></path>
+						<path d="M19 14H5l-1.973 6.767A1 1 0 0 0 4 22h16a1 1 0 0 0 .973-1.233z"></path>
+						<path d="m8 22 1-4"></path>
+					</svg>
+				</span>
+				<div>
+					<h2 id="maintenance-storage-title">Cleanup storage</h2>
+					<p class="application-hint">Find missing APKs and files that aren’t linked to an upload.</p>
+				</div>
+				<button class="primary application-action" type="button" id="open-cleanup" aria-haspopup="dialog" hidden>Cleanup</button>
+			</section>
+			<noscript><p class="application-hint">Enable JavaScript to scan and clean up upload storage.</p></noscript>
+		</main>
+		<dialog class="application-dialog maintenance-dialog" id="cleanup-dialog" aria-labelledby="cleanup-title">
+			<header class="maintenance-dialog-header">
+				<h2 id="cleanup-title">Storage cleanup</h2>
+				<form method="dialog"><button class="maintenance-close" aria-label="Close dialog" type="submit">×</button></form>
+			</header>
+			<span class="maintenance-sr-only" role="status" id="cleanup-progress"></span>
+			<div id="cleanup-stage">
+				@cleanupScanStage()
+			</div>
+			<template id="cleanup-scan-stage">
+				@cleanupScanStage()
+			</template>
+		</dialog>
+		<script type="module" src="/assets/maintenance.js"></script>
+	}
+}
+
+templ cleanupSteps(stage string) {
+	<ol class="maintenance-steps" aria-label="Cleanup stages">
+		<li
+			if stage == "scan" {
+				aria-current="step"
+			}
+		><span>1</span> Scan</li>
+		<li
+			if stage == "process" {
+				aria-current="step"
+			}
+		><span>2</span> Process</li>
+	</ol>
+}
+
+templ cleanupScanStage() {
+	@cleanupSteps("scan")
+	<form action={ templ.URL(cleanupScanPath) } method="post" data-cleanup-form="scan">
+		<div class="maintenance-body">
+			<h3 data-cleanup-focus tabindex="-1">What should we scan?</h3>
+			<p class="application-hint">Scanning won’t change any files or upload records.</p>
+			<label class="maintenance-option">
+				<input type="checkbox" name="lost-files" checked required/>
+				<span><strong>Lost files</strong><small>Check for missing uploads and untracked APKs in Parcel’s upload directory.</small></span>
+			</label>
+			<p class="application-error" role="alert" data-cleanup-error hidden></p>
+		</div>
+		<footer class="maintenance-footer">
+			<button type="button" class="application-cancel application-action" data-cleanup-close>Cancel</button>
+			<button class="primary application-action" type="submit" data-cleanup-submit>Scan</button>
+		</footer>
+	</form>
+}
+
+templ cleanupPreview(plan cleanupPlan) {
+	@cleanupSteps("process")
+	<form action={ templ.URL(cleanupProcessPath) } method="post" data-cleanup-form="process">
+		<input name="plan" type="hidden" value={ plan.Token }/>
+		<div class="maintenance-body">
+			if len(plan.Items) == 0 {
+				<h3 data-cleanup-focus tabindex="-1">No missing or untracked APKs found</h3>
+				<p class="application-hint">No changes are needed.</p>
+			} else {
+				<h3 data-cleanup-focus tabindex="-1">Review proposed changes</h3>
+				<p class="application-hint">Lost uploads stay in your history. Files without a record are permanently deleted if selected.</p>
+				<div class="maintenance-toolbar">
+					<p data-selection-count role="status">{ strconv.Itoa(len(plan.Items)) + " selected" }</p>
+					<label>
+						Sort by
+						<select data-cleanup-sort>
+							<option value="newest">Newest first</option>
+							<option value="oldest">Oldest first</option>
+							<option value="az">A–Z</option>
+							<option value="za">Z–A</option>
+						</select>
+					</label>
+				</div>
+				<div class="maintenance-results">
+					@cleanupGroup(plan.Items, false, "Mark upload as lost")
+					@cleanupGroup(plan.Items, true, "Permanently remove file")
+				</div>
+			}
+			<p class="application-error" role="alert" data-cleanup-error hidden></p>
+		</div>
+		<footer class="maintenance-footer">
+			if len(plan.Items) == 0 {
+				<button class="primary application-action" type="button" data-cleanup-close>Done</button>
+			} else {
+				<button class="application-cancel application-action" type="button" data-cleanup-back>Scan again</button>
+				<button class="primary application-action application-danger" type="submit" data-cleanup-submit>Cleanup</button>
+			}
+		</footer>
+	</form>
+}
+
+templ cleanupGroup(items []cleanupItem, untracked bool, title string) {
+	{{ count := cleanupGroupCount(items, untracked) }}
+	if count > 0 {
+		<section class="maintenance-group" aria-label={ title }>
+			<h4>{ title } <span>{ strconv.Itoa(count) }</span></h4>
+			<ul data-sort-items>
+				for _, item := range items {
+					if (item.File != nil) == untracked {
+						<li data-name={ item.Name } data-date={ cleanupSortDate(item.Date) }>
+							<label class="maintenance-option">
+								<input name="item" type="checkbox" value={ strconv.Itoa(item.Index) } checked/>
+								<span>
+									<strong>{ item.Name }</strong>
+									<small><code>{ item.Path }</code></small>
+									if !item.Date.IsZero() {
+										<small>
+											if untracked {
+												{ "Modified " }
+											} else {
+												{ "Uploaded " }
+											}
+											<time datetime={ item.Date.Format(time.RFC3339Nano) }>{ formatApplicationDate(item.Date.Format(time.RFC3339)) }</time>
+										</small>
+									}
+								</span>
+							</label>
+						</li>
+					}
+				}
+			</ul>
+		</section>
+	}
+}
+
+func cleanupSortDate(date time.Time) string {
+	if date.IsZero() {
+		return ""
+	}
+	return strconv.FormatInt(date.UnixMilli(), 10)
+}
+
+func cleanupGroupCount(items []cleanupItem, untracked bool) int {
+	count := 0
+	for _, item := range items {
+		if (item.File != nil) == untracked {
+			count++
+		}
+	}
+	return count
+}
+
+templ cleanupReport(result cleanupResult) {
+	@cleanupSteps("process")
+	<div class="maintenance-report">
+		<div class="maintenance-body">
+			if len(result.Failed) > 0 || len(result.Skipped) > 0 {
+				<h3 data-cleanup-focus tabindex="-1">Cleanup finished with exceptions</h3>
+			} else {
+				<h3 data-cleanup-focus tabindex="-1">Cleanup complete</h3>
+			}
+			<dl class="maintenance-totals">
+				<div><dt>Marked lost</dt><dd>{ strconv.Itoa(result.Marked) }</dd></div>
+				<div><dt>Files removed</dt><dd>{ strconv.Itoa(result.Removed) }</dd></div>
+				<div><dt>Skipped</dt><dd>{ strconv.Itoa(len(result.Skipped)) }</dd></div>
+				<div><dt>Failed</dt><dd>{ strconv.Itoa(len(result.Failed)) }</dd></div>
+			</dl>
+			if len(result.Skipped) > 0 || len(result.Failed) > 0 {
+				<div class="maintenance-results">
+					@cleanupIssues("Skipped", result.Skipped)
+					@cleanupIssues("Failed", result.Failed)
+				</div>
+			}
+		</div>
+		<footer class="maintenance-footer">
+			if len(result.Skipped) > 0 || len(result.Failed) > 0 {
+				<button class="application-cancel application-action" type="button" data-cleanup-back>Scan again</button>
+			}
+			<button class="primary application-action" type="button" data-cleanup-close>Done</button>
+		</footer>
+	</div>
+}
+
+templ cleanupIssues(title string, issues []cleanupIssue) {
+	if len(issues) > 0 {
+		<section class="maintenance-group" aria-label={ title }>
+			<h4>{ title }</h4>
+			<ul>
+				for _, issue := range issues {
+					<li class="maintenance-issue"><strong>{ issue.Item.Name }</strong><small><code>{ issue.Item.Path }</code></small><small>{ issue.Reason }</small></li>
+				}
+			</ul>
+		</section>
+	}
+}

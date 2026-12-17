@@ -11,6 +11,7 @@ const uploadsPageSize = 10
 type ApplicationUpload struct {
 	UID, Filename string
 	SizeBytes     int64
+	Lost          bool
 	Version       BuildVersion
 }
 
@@ -27,7 +28,7 @@ const applicationUploadsFrom = `
 
 // ListApplicationUploads returns one page and the cursor for the next older page, if any.
 func ListApplicationUploads(ctx context.Context, db *sql.DB, appUID, beforeUID string) ([]ApplicationUpload, string, error) {
-	query := `SELECT u.uid, u.original_filename, u.size_bytes, b.version_code, COALESCE(b.version_name, ''), u.uploaded_at` + applicationUploadsFrom
+	query := `SELECT u.uid, u.original_filename, u.size_bytes, b.version_code, COALESCE(b.version_name, ''), u.uploaded_at, u.lost` + applicationUploadsFrom
 	args := []any{appUID}
 	if beforeUID != "" {
 		var uploadedAt string
@@ -50,7 +51,7 @@ func ListApplicationUploads(ctx context.Context, db *sql.DB, appUID, beforeUID s
 	for rows.Next() {
 		var upload ApplicationUpload
 		v := &upload.Version
-		if err := rows.Scan(&upload.UID, &upload.Filename, &upload.SizeBytes, &v.Code, &v.Name, &v.UploadedAt); err != nil {
+		if err := rows.Scan(&upload.UID, &upload.Filename, &upload.SizeBytes, &v.Code, &v.Name, &v.UploadedAt, &upload.Lost); err != nil {
 			return nil, "", err
 		}
 		uploads = append(uploads, upload)
@@ -69,13 +70,13 @@ func FindApplicationUpload(ctx context.Context, db *sql.DB, appUID, uploadUID st
 	v := &upload.Version
 	err := db.QueryRowContext(ctx, `
 		SELECT u.uid, u.original_filename, b.version_code, COALESCE(b.version_name, ''),
-		       u.uploaded_at, apps.name, p.name, p.package_id, u.size_bytes, u.storage_path
+		       u.uploaded_at, apps.name, p.name, p.package_id, u.size_bytes, u.storage_path, u.lost
 		FROM app_platforms p
 		JOIN apps ON apps.uid = p.app_uid
 		JOIN builds b ON b.app_platform_uid = p.uid
 		JOIN uploads u ON u.uid = b.upload_uid
 		WHERE p.app_uid = ? AND u.uid = ?`, appUID, uploadUID).
 		Scan(&upload.UID, &upload.Filename, &v.Code, &v.Name, &v.UploadedAt,
-			&upload.AppName, &upload.PackageLabel, &upload.PackageID, &upload.SizeBytes, &upload.StoragePath)
+			&upload.AppName, &upload.PackageLabel, &upload.PackageID, &upload.SizeBytes, &upload.StoragePath, &upload.Lost)
 	return upload, err
 }

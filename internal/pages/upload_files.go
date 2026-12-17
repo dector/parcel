@@ -27,6 +27,9 @@ const (
 	pendingAPKLifetime = 30 * time.Minute
 )
 
+// Keep cleanup from seeing or removing a file between its final rename and database commit.
+var apkStorageMu sync.Mutex
+
 var (
 	errAPKTooLarge = errors.New("APK exceeds size limit")
 	errUploadForm  = errors.New("invalid upload form")
@@ -153,6 +156,9 @@ func saveAPK(ctx context.Context, db *sql.DB, staged *pendingAPK, label string, 
 	if err != nil {
 		return "", err
 	}
+	apkStorageMu.Lock()
+	defer apkStorageMu.Unlock()
+
 	dir := filepath.Join(apkStorageRoot, staged.appUID, "apk")
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return "", err

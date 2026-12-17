@@ -42,6 +42,10 @@ func uploadDownloadHandler(db *sql.DB) http.HandlerFunc {
 		if !ok {
 			return
 		}
+		if upload.Lost {
+			http.NotFound(w, r)
+			return
+		}
 		relativePath := filepath.Join(r.PathValue("uid"), "apk", upload.UID+".apk")
 		if filepath.Clean(upload.StoragePath) != filepath.Join(apkStorageRoot, relativePath) {
 			log.Printf("unexpected storage path for APK upload %s", upload.UID)

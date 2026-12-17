@@ -115,7 +115,7 @@
 .upload-token-dates { display: flex; flex-wrap: wrap; column-gap: 24px; row-gap: 4px; padding-top: 12px; border-top: 1px solid var(--surface-high); font-size: 13px; }
 .upload-token-dates > :last-child { margin-inline-start: auto; text-align: end; }
 
-.upload-token-dialog {
+:is(.application-dialog, .upload-token-dialog) {
   width: min(440px, calc(100% - 32px));
   padding: 0;
   border: 1px solid var(--surface-high);
@@ -125,10 +125,17 @@
   box-shadow: 0 16px 48px rgb(0 0 0 / 40%);
   overflow-wrap: anywhere;
 }
-.upload-token-dialog:not([open]) { display: none; }
-.upload-token-dialog::backdrop { background: rgb(0 0 0 / 65%); }
+:is(.application-dialog, .upload-token-dialog):not([open]) { display: none; }
+:is(.application-dialog, .upload-token-dialog)::backdrop { background: rgb(0 0 0 / 65%); }
 .upload-token-dialog .application-actions { justify-content: flex-end; margin-top: 4px; }
 .upload-token-revoke-details { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.upload-token-danger { background: #991b1b; color: #fff1f2; }
-button.upload-token-danger:enabled:hover { background: #b91c1c; }
-button.upload-token-danger:enabled:active { background: #7f1d1d; }
+.application-danger { background: #991b1b; color: #fff1f2; }
+button.application-danger:enabled:hover { background: #b91c1c; }
+button.application-danger:enabled:active { background: #7f1d1d; }
+
+.upload-lost-badge { justify-self: start; padding: 3px 10px; border-radius: 9999px; background: #482e20; color: #fed7aa; font-size: 13px; font-weight: 500; }
+
+.admin-nav { display: flex; flex-wrap: wrap; gap: 6px; justify-self: start; padding: 4px; border: 1px solid var(--surface-high); border-radius: 9999px; background: var(--surface-low); }
+.admin-nav a { padding: 5px 12px; border-radius: 9999px; color: var(--muted); font-weight: 500; }
+.admin-nav a:hover { background: var(--surface-hover); }
+.admin-nav a[aria-current="page"] { background: var(--surface-selected); color: var(--accent); }
