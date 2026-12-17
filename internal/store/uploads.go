@@ -10,13 +10,13 @@ const uploadsPageSize = 10
 
 type ApplicationUpload struct {
 	UID, Filename string
+	SizeBytes     int64
 	Version       BuildVersion
 }
 
 type UploadDetails struct {
 	ApplicationUpload
 	AppName, PackageLabel, PackageID, StoragePath string
-	SizeBytes                                     int64
 }
 
 const applicationUploadsFrom = `
@@ -27,7 +27,7 @@ const applicationUploadsFrom = `
 
 // ListApplicationUploads returns one page and the cursor for the next older page, if any.
 func ListApplicationUploads(ctx context.Context, db *sql.DB, appUID, beforeUID string) ([]ApplicationUpload, string, error) {
-	query := `SELECT u.uid, u.original_filename, b.version_code, COALESCE(b.version_name, ''), u.uploaded_at` + applicationUploadsFrom
+	query := `SELECT u.uid, u.original_filename, u.size_bytes, b.version_code, COALESCE(b.version_name, ''), u.uploaded_at` + applicationUploadsFrom
 	args := []any{appUID}
 	if beforeUID != "" {
 		var uploadedAt string
@@ -50,7 +50,7 @@ func ListApplicationUploads(ctx context.Context, db *sql.DB, appUID, beforeUID s
 	for rows.Next() {
 		var upload ApplicationUpload
 		v := &upload.Version
-		if err := rows.Scan(&upload.UID, &upload.Filename, &v.Code, &v.Name, &v.UploadedAt); err != nil {
+		if err := rows.Scan(&upload.UID, &upload.Filename, &upload.SizeBytes, &v.Code, &v.Name, &v.UploadedAt); err != nil {
 			return nil, "", err
 		}
 		uploads = append(uploads, upload)

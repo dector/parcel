@@ -69,6 +69,8 @@ templ applicationDetail(uid string, app store.ApplicationDetails, uploads []stor
 								<span class="application-hint">
 									{ formatBuildVersion(upload.Version) + " · " }
 									@uploadAge(upload.Version.UploadedAt)
+									{ " · " }
+									@apkSizeLabel(upload.SizeBytes)
 								</span>
 							</a>
 							<a class="primary application-action application-upload-download" href={ templ.URL(detailsPath + "/download") } aria-label={ "Download APK: " + upload.Filename }>
