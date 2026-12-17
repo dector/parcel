@@ -202,6 +202,13 @@ internal fun MainScreenContent(
   Scaffold(
     topBar = {
       ParcelAppBar(
+        title = when {
+          !state.configured -> "Server not configured"
+          !signedIn -> "Sign in"
+          build != null -> "APK details"
+          app != null -> "Build history"
+          else -> "Apps"
+        },
         parent = if (!canGoBack) null else if (build != null) "build history" else "catalog",
         onBack = onBack,
         backEnabled = !navigationLocked,

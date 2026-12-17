@@ -28,7 +28,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -40,6 +39,7 @@ import space.dector.parcel.R
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ParcelAppBar(
+  title: String,
   parent: String?,
   onBack: () -> Unit,
   backEnabled: Boolean,
@@ -61,7 +61,7 @@ internal fun ParcelAppBar(
     title = {
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         ParcelMark(size = 32, accent = true)
-        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge)
+        Text(title, style = MaterialTheme.typography.titleLarge)
       }
     },
     actions = {
