@@ -10,6 +10,7 @@ templ AppLayout(title, activePage string, stylesheets ...string) {
 			<title>{ title }</title>
 			<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Space+Grotesk:wght@600;700&family=Space+Mono:wght@400;700&display=swap"/>
 			<link rel="stylesheet" href="/assets/app.css"/>
+			<script src="/assets/timestamps.js" defer></script>
 			for _, stylesheet := range stylesheets {
 				<link rel="stylesheet" href={ stylesheet }/>
 			}

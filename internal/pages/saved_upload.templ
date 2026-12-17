@@ -33,7 +33,7 @@ templ savedUploadDetails(appUID string, upload store.UploadDetails) {
 				</div>
 				<div>
 					<dt>Uploaded</dt>
-					<dd><time datetime={ upload.Version.UploadedAt }>{ formatUploadTimestamp(upload.Version.UploadedAt) }</time></dd>
+					<dd><time datetime={ upload.Version.UploadedAt } data-local-time="seconds">{ formatUploadTimestamp(upload.Version.UploadedAt) }</time></dd>
 				</div>
 			</dl>
 			<a class="primary application-action" href={ templ.URL(savedUploadPath(appUID, upload.UID) + "/download") }>Download APK</a>

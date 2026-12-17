@@ -100,5 +100,5 @@ templ applicationDetail(uid string, app store.ApplicationDetails, uploads []stor
 }
 
 templ uploadAge(uploadedAt string) {
-	<time datetime={ uploadedAt } title={ formatApplicationDate(uploadedAt) }>{ formatUploadAge(uploadedAt) }</time>
+	<time datetime={ uploadedAt } title={ formatApplicationDate(uploadedAt) } data-local-time="title">{ formatUploadAge(uploadedAt) }</time>
 }
