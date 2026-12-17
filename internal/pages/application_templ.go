@@ -388,7 +388,7 @@ func applicationDetail(uid string, app store.ApplicationDetails, uploads []store
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-arrow-down-to-line preview-icon\" aria-hidden=\"true\"><path d=\"M12 17V3\"></path> <path d=\"m6 11 6 6 6-6\"></path> <path d=\"M19 21H5\"></path></svg> Download APK</a></li>")
+					templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 26, "\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-arrow-down-to-line preview-icon\" aria-hidden=\"true\"><path d=\"M12 17V3\"></path> <path d=\"m6 11 6 6 6-6\"></path> <path d=\"M19 21H5\"></path></svg> Download</a></li>")
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
