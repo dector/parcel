@@ -80,6 +80,11 @@ templ uploadTokenList(tokens []store.UploadToken, appUID, appName string) {
 									} else {
 										<p class="application-hint">Created <time datetime={ token.CreatedAt }>{ formatApplicationDate(token.CreatedAt) }</time></p>
 									}
+									if token.LastUsedAt == "" {
+										<p class="application-hint">Last used: Not recorded</p>
+									} else {
+										<p class="application-hint">Last used: <time datetime={ token.LastUsedAt }>{ formatApplicationDate(token.LastUsedAt) }</time></p>
+									}
 								</div>
 								<a class="application-back" href={ templ.URL(revokeUploadTokenPath(token.UID, appUID)) } aria-label={ "Revoke token " + token.UID }>Revoke</a>
 							</div>

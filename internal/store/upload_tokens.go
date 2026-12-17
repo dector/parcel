@@ -8,7 +8,7 @@ import (
 )
 
 type UploadToken struct {
-	UID, AppUID, AppName, CreatedAt string
+	UID, AppUID, AppName, CreatedAt, LastUsedAt string
 }
 
 // CreateUploadToken returns the public ID and the secret once. An empty app UID grants access to all apps.
@@ -26,7 +26,7 @@ func CreateUploadToken(ctx context.Context, db *sql.DB, appUID string) (uid, sec
 }
 
 const uploadTokenDetails = `
-	SELECT t.uid, COALESCE(t.app_uid, ''), COALESCE(a.name, ''), COALESCE(t.created_at, '')
+	SELECT t.uid, COALESCE(t.app_uid, ''), COALESCE(a.name, ''), COALESCE(t.created_at, ''), COALESCE(t.last_used_at, '')
 	FROM upload_tokens t LEFT JOIN apps a ON t.app_uid = a.uid`
 
 // CountAppUploadTokens counts tokens scoped to the app, excluding Global tokens.
@@ -46,7 +46,7 @@ func ListUploadTokens(ctx context.Context, db *sql.DB, appUID string) ([]UploadT
 	var tokens []UploadToken
 	for rows.Next() {
 		var token UploadToken
-		if err := rows.Scan(&token.UID, &token.AppUID, &token.AppName, &token.CreatedAt); err != nil {
+		if err := rows.Scan(&token.UID, &token.AppUID, &token.AppName, &token.CreatedAt, &token.LastUsedAt); err != nil {
 			return nil, err
 		}
 		tokens = append(tokens, token)
@@ -57,7 +57,7 @@ func ListUploadTokens(ctx context.Context, db *sql.DB, appUID string) ([]UploadT
 func FindUploadToken(ctx context.Context, db *sql.DB, uid string) (UploadToken, error) {
 	var token UploadToken
 	err := db.QueryRowContext(ctx, uploadTokenDetails+` WHERE t.uid = ?`, uid).
-		Scan(&token.UID, &token.AppUID, &token.AppName, &token.CreatedAt)
+		Scan(&token.UID, &token.AppUID, &token.AppName, &token.CreatedAt, &token.LastUsedAt)
 	return token, err
 }
 
@@ -66,11 +66,14 @@ func RevokeUploadToken(ctx context.Context, db *sql.DB, uid string) error {
 	return err
 }
 
-// UploadTokenScope returns the allowed app UID, or an empty string for all apps.
-// An unknown token returns sql.ErrNoRows.
-func UploadTokenScope(ctx context.Context, db *sql.DB, token string) (string, error) {
+// AuthenticateUploadToken records the use of a valid token and returns its allowed app UID.
+// An empty UID grants access to all apps. An unknown token returns sql.ErrNoRows.
+func AuthenticateUploadToken(ctx context.Context, db *sql.DB, token string) (string, error) {
 	hash := sha256.Sum256([]byte(token))
 	var appUID string
-	err := db.QueryRowContext(ctx, `SELECT COALESCE(app_uid, '') FROM upload_tokens WHERE token_hash = ?`, hash[:]).Scan(&appUID)
+	err := db.QueryRowContext(ctx, `
+		UPDATE upload_tokens SET last_used_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+		WHERE token_hash = ?
+		RETURNING COALESCE(app_uid, '')`, hash[:]).Scan(&appUID)
 	return appUID, err
 }

@@ -11,7 +11,7 @@ import (
 	"parcel/internal/store"
 )
 
-func TestUploadTokenListCreationDates(t *testing.T) {
+func TestUploadTokenListDates(t *testing.T) {
 	ctx := t.Context()
 	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "data.db"))
 	if err != nil {
@@ -23,7 +23,7 @@ func TestUploadTokenListCreationDates(t *testing.T) {
 	if _, err := db.ExecContext(ctx, `INSERT INTO upload_tokens (uid, token_hash) VALUES ('legacy', zeroblob(32))`); err != nil {
 		t.Fatal(err)
 	}
-	uid, _, err := store.CreateUploadToken(ctx, db, "")
+	uid, secret, err := store.CreateUploadToken(ctx, db, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,6 +36,26 @@ func TestUploadTokenListCreationDates(t *testing.T) {
 		t.Fatalf("new token should have a creation timestamp: %v", err)
 	}
 
+	if token.LastUsedAt != "" {
+		t.Fatalf("new token should have no recorded use, got %q", token.LastUsedAt)
+	}
+
+	r := httptest.NewRequest(http.MethodGet, "/api/apps", nil)
+	r.Header.Set("Authorization", "Bearer "+secret)
+	apiResponse := httptest.NewRecorder()
+	listAppsAPIHandler(db).ServeHTTP(apiResponse, r)
+	if apiResponse.Code != http.StatusOK {
+		t.Fatalf("authenticated API call returned %d, want 200", apiResponse.Code)
+	}
+	token, err = store.FindUploadToken(ctx, db, uid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lastUsed, err := time.Parse(time.RFC3339, token.LastUsedAt)
+	if err != nil || lastUsed.Before(created) {
+		t.Fatalf("expected usage at or after creation, got %q", token.LastUsedAt)
+	}
+
 	w := httptest.NewRecorder()
 	listUploadTokensHandler(db).ServeHTTP(w, httptest.NewRequest(http.MethodGet, uploadTokensPath, nil))
 	if w.Code != http.StatusOK {
@@ -44,6 +64,8 @@ func TestUploadTokenListCreationDates(t *testing.T) {
 	for _, want := range []string{
 		`Created <time datetime="` + token.CreatedAt + `">` + created.Format("2 Jan 2006, 15:04 UTC") + `</time>`,
 		"Creation date unknown",
+		`Last used: <time datetime="` + token.LastUsedAt + `">` + lastUsed.Format("2 Jan 2006, 15:04 UTC") + `</time>`,
+		"Last used: Not recorded",
 	} {
 		if !strings.Contains(w.Body.String(), want) {
 			t.Errorf("token list is missing %q", want)

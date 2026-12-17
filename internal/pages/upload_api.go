@@ -112,7 +112,7 @@ func requireUploadToken(w http.ResponseWriter, r *http.Request, db *sql.DB) (sco
 	auth := strings.Fields(r.Header.Get("Authorization"))
 	if len(auth) == 2 && strings.EqualFold(auth[0], "Bearer") {
 		var err error
-		scope, err = store.UploadTokenScope(r.Context(), db, auth[1])
+		scope, err = store.AuthenticateUploadToken(r.Context(), db, auth[1])
 		if err == nil {
 			return scope, true
 		}
