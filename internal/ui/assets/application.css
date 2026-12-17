@@ -2,6 +2,8 @@
 .application-page h1 { font: 700 28px/34px var(--heading); overflow-wrap: anywhere; }
 .application-page h2 { font: 600 18px/24px var(--heading); }
 .application-back { justify-self: start; color: var(--muted); text-decoration: underline; }
+.application-back:hover { color: var(--text); }
+.application-back:active { color: var(--accent); text-decoration-thickness: 2px; }
 .application-title { display: flex; align-items: center; gap: 12px; }
 .application-avatar { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: 16px; background: var(--primary); color: var(--on-primary); }
 .application-panel { display: grid; gap: 12px; padding: 20px; border-radius: 16px; background: var(--surface-low); }
@@ -28,6 +30,13 @@
 .application-action { justify-self: start; padding: 10px 16px; cursor: pointer; }
 .application-upload-name { overflow-wrap: anywhere; }
 #apk-upload-form .application-submit:disabled { opacity: .65; cursor: wait; }
+.application-form input[type="file"]:enabled::file-selector-button {
+  background: var(--surface-high);
+  color: var(--text);
+  cursor: pointer;
+}
+.application-form input[type="file"]:enabled:hover::file-selector-button { background: var(--surface-hover); }
+.application-form input[type="file"]:enabled:active::file-selector-button { background: var(--surface-pressed); }
 #apk-upload-progress { width: 100%; accent-color: var(--accent); }
 #apk-upload-error:empty { padding: 0; }
 .application-new-package { padding: 8px 12px; border-inline-start: 4px solid var(--accent); background: var(--surface-panel); }
@@ -40,9 +49,9 @@
 
 .application-uploads > li { display: flex; flex-wrap: wrap; align-items: stretch; padding: 0; }
 .application-upload-details { display: grid; flex: 1 1 200px; min-width: 0; gap: 4px; padding: 10px 12px; border-radius: 8px; }
-.application-upload-details:hover { background: var(--surface-high); }
-.application-upload-details:hover strong { text-decoration: underline; }
+.application-cancel:enabled:hover, .application-upload-details:hover { background: var(--surface-hover); }
+.application-cancel:enabled:active, .application-upload-details:active { background: var(--surface-pressed); }
+.application-upload-details:is(:hover, :focus-visible) strong { text-decoration: underline; }
 .application-upload-download { display: inline-flex; align-self: center; align-items: center; gap: 8px; margin: 8px 12px; }
 .application-upload-download svg { flex: none; }
-.application-upload-download:hover { background: color-mix(in srgb, var(--primary), white 12%); }
 .application-upload-pages { display: flex; flex-wrap: wrap; gap: 16px; }

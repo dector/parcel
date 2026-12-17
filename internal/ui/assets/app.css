@@ -11,6 +11,10 @@
   --primary: #365745;
   --on-primary: #edf6ef;
   --accent: #a4c6ad;
+  --primary-hover: color-mix(in srgb, var(--primary), white 12%);
+  --primary-pressed: color-mix(in srgb, var(--primary), white 20%);
+  --surface-hover: color-mix(in srgb, var(--surface-selected), white 6%);
+  --surface-pressed: color-mix(in srgb, var(--surface-selected), white 14%);
   --heading: "Space Grotesk", sans-serif;
   --mono: "Space Mono", monospace;
 }
@@ -27,6 +31,10 @@ body {
 a { color: inherit; text-decoration: none; }
 h1, h2, h3, p { margin: 0; }
 button { border: 0; font: inherit; }
+:where(a[href], button:enabled, summary, input[type="file"]:enabled):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 
 .frame { width: 100%; max-width: 1280px; margin-inline: auto; padding-inline: 24px; }
 .app-bar { background: var(--surface-low); }
@@ -50,6 +58,10 @@ button { border: 0; font: inherit; }
   color: var(--on-primary);
 }
 .primary { border-radius: 9999px; font: 500 14px/18px "Geist", sans-serif; }
+:is(a[href], button:enabled).primary:hover, .brand:hover .brand-icon { background: var(--primary-hover); }
+:is(a[href], button:enabled).primary:active, .brand:active .brand-icon { background: var(--primary-pressed); }
+:is(.navigation a[href], .sessions-link):hover { background: var(--surface-hover); }
+:is(.navigation a[href], .sessions-link):active { background: var(--surface-pressed); }
 .upload { gap: 8px; padding: 8px 16px; white-space: nowrap; }
 .icon { display: block; flex: none; }
 

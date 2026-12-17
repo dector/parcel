@@ -11,7 +11,7 @@ body { padding-bottom: 96px; }
 .catalog-actions { position: relative; flex: none; }
 .catalog-actions summary { display: block; padding-inline: 8px; cursor: pointer; list-style: none; }
 .catalog-actions summary::-webkit-details-marker { display: none; }
-.catalog-actions[open] summary, .catalog-actions summary:hover { background: var(--surface-high); }
+.catalog-actions[open] summary { background: var(--surface-high); }
 .catalog-actions-dropdown {
   position: absolute;
   z-index: 1;
@@ -24,8 +24,13 @@ body { padding-bottom: 96px; }
   background: var(--surface-panel);
 }
 .catalog-actions-dropdown a { display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 8px; }
-.catalog-actions-dropdown a:hover, .catalog-actions-dropdown a:focus-visible { background: var(--surface-high); }
+a.chip:hover, .catalog-actions summary:hover, .catalog-actions-dropdown a:is(:hover, :focus-visible),
+.stored-app:is(:hover, :focus-visible) { background: var(--surface-hover); }
+a.chip:active, .catalog-actions summary:active, .catalog-actions-dropdown a:active,
+.stored-app:active { background: var(--surface-pressed); }
 .chip[aria-current="true"] { background: var(--primary); color: var(--on-primary); }
+.chip[aria-current="true"]:hover { background: var(--primary-hover); }
+.chip[aria-current="true"]:active { background: var(--primary-pressed); }
 .chip, .notes h3 { font: 500 12px/16px "Geist", sans-serif; letter-spacing: .1px; }
 .app-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .app-row, .app-row-start { display: flex; align-items: center; }
@@ -36,7 +41,6 @@ body { padding-bottom: 96px; }
   border-radius: 16px;
   background: var(--surface-low);
 }
-.stored-app:hover, .stored-app:focus-visible { background: var(--surface-selected); }
 .stored-app { overflow-wrap: anywhere; }
 .app-row-start { flex: 1; min-width: 0; gap: 14px; }
 .app-row-details { flex: 1; min-width: 0; }
