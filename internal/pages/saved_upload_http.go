@@ -42,46 +42,56 @@ func uploadDownloadHandler(db *sql.DB) http.HandlerFunc {
 		if !ok {
 			return
 		}
-		if upload.Lost {
-			http.NotFound(w, r)
-			return
-		}
-		relativePath := filepath.Join(r.PathValue("uid"), "apk", upload.UID+".apk")
-		if filepath.Clean(upload.StoragePath) != filepath.Join(apkStorageRoot, relativePath) {
-			log.Printf("unexpected storage path for APK upload %s", upload.UID)
-			http.NotFound(w, r)
-			return
-		}
-		// Use the checked path and prevent symlinks from escaping the upload directory.
-		file, err := os.OpenInRoot(apkStorageRoot, relativePath)
-		if errors.Is(err, os.ErrNotExist) {
-			http.NotFound(w, r)
-			return
-		}
-		if err != nil {
-			log.Printf("open saved APK: %v", err)
-			http.Error(w, "Could not open the saved APK.", http.StatusInternalServerError)
-			return
-		}
-		defer file.Close()
-		info, err := file.Stat()
-		if err != nil {
-			log.Printf("stat saved APK: %v", err)
-			http.Error(w, "Could not read the saved APK.", http.StatusInternalServerError)
-			return
-		}
-		if !info.Mode().IsRegular() {
-			http.NotFound(w, r)
-			return
-		}
-		w.Header().Set("Content-Type", "application/vnd.android.package-archive")
-		w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{
-			"filename": downloadFilename(upload.Filename),
-		}))
-		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("Cache-Control", "private")
-		http.ServeContent(w, r, "", info.ModTime(), file)
+		serveSavedAPK(w, r, r.PathValue("uid"), upload, "private", func(status int, message string) {
+			if status == http.StatusNotFound {
+				http.NotFound(w, r)
+				return
+			}
+			http.Error(w, message, status)
+		})
 	}
+}
+
+func serveSavedAPK(w http.ResponseWriter, r *http.Request, appUID string, upload store.UploadDetails, cacheControl string, writeError func(int, string)) {
+	if upload.Lost {
+		writeError(http.StatusNotFound, "APK not found.")
+		return
+	}
+	relativePath := filepath.Join(appUID, "apk", upload.UID+".apk")
+	if filepath.Clean(upload.StoragePath) != filepath.Join(apkStorageRoot, relativePath) {
+		log.Printf("unexpected storage path for APK upload %s", upload.UID)
+		writeError(http.StatusNotFound, "APK not found.")
+		return
+	}
+	// Use the checked path and prevent symlinks from escaping the upload directory.
+	file, err := os.OpenInRoot(apkStorageRoot, relativePath)
+	if errors.Is(err, os.ErrNotExist) {
+		writeError(http.StatusNotFound, "APK not found.")
+		return
+	}
+	if err != nil {
+		log.Printf("open saved APK: %v", err)
+		writeError(http.StatusInternalServerError, "Could not open the saved APK.")
+		return
+	}
+	defer file.Close()
+	info, err := file.Stat()
+	if err != nil {
+		log.Printf("stat saved APK: %v", err)
+		writeError(http.StatusInternalServerError, "Could not read the saved APK.")
+		return
+	}
+	if !info.Mode().IsRegular() {
+		writeError(http.StatusNotFound, "APK not found.")
+		return
+	}
+	w.Header().Set("Content-Type", "application/vnd.android.package-archive")
+	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{
+		"filename": downloadFilename(upload.Filename),
+	}))
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Cache-Control", cacheControl)
+	http.ServeContent(w, r, "", info.ModTime(), file)
 }
 
 func loadSavedUpload(w http.ResponseWriter, r *http.Request, db *sql.DB) (store.UploadDetails, bool) {

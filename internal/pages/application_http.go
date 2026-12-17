@@ -35,6 +35,7 @@ func RegisterApplicationRoutes(mux *http.ServeMux, db *sql.DB) {
 	})
 	mux.Handle("GET /api/v1/apps", listAppsAPIHandler(db))
 	mux.Handle("POST /api/v1/apps/{uid}/uploads", uploadAPIHandler(db))
+	registerCatalogAPIRoutes(mux, auth)
 
 	browser := http.NewServeMux()
 	browser.HandleFunc("GET /sessions", auth.sessions)
