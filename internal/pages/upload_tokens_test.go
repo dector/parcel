@@ -62,13 +62,84 @@ func TestUploadTokenListDates(t *testing.T) {
 		t.Fatalf("got status %d, want 200", w.Code)
 	}
 	for _, want := range []string{
-		`Created <time datetime="` + token.CreatedAt + `">` + created.Format("2 Jan 2006, 15:04 UTC") + `</time>`,
-		"Creation date unknown",
+		`Created: <time datetime="` + token.CreatedAt + `">` + created.Format("2 Jan 2006, 15:04 UTC") + `</time>`,
+		"Created: Unknown",
 		`Last used: <time datetime="` + token.LastUsedAt + `">` + lastUsed.Format("2 Jan 2006, 15:04 UTC") + `</time>`,
 		"Last used: Not recorded",
 	} {
 		if !strings.Contains(w.Body.String(), want) {
 			t.Errorf("token list is missing %q", want)
 		}
+	}
+}
+
+func TestUploadTokenRevocationDialog(t *testing.T) {
+	ctx := t.Context()
+	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "data.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	appUID, err := store.CreateApplication(ctx, db, "Example Project", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tokenUID, _, err := store.CreateUploadToken(ctx, db, appUID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := store.CreateUploadToken(ctx, db, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	mux := http.NewServeMux()
+	registerUploadTokenRoutes(mux, db)
+	request := func(method, path string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, httptest.NewRequest(method, path, nil))
+		return w
+	}
+
+	all := request(http.MethodGet, uploadTokensPath)
+	if all.Code != http.StatusOK {
+		t.Fatalf("list returned %d, want 200", all.Code)
+	}
+	body := all.Body.String()
+	for _, want := range []string{`>All projects</p>`, `>Example Project</a>`, `>ID:</span> <code>` + tokenUID + `</code>`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("token list is missing %q", want)
+		}
+	}
+	for _, unwanted := range []string{"Scope:", "Token ID"} {
+		if strings.Contains(body, unwanted) {
+			t.Errorf("token list still shows %q", unwanted)
+		}
+	}
+
+	filteredPath := uploadTokensForAppPath(appUID)
+	revokePath := revokeUploadTokenPath(tokenUID, appUID)
+	dialogID := "revoke-upload-token-" + tokenUID
+	filtered := request(http.MethodGet, filteredPath)
+	if filtered.Code != http.StatusOK {
+		t.Fatalf("filtered list returned %d, want 200", filtered.Code)
+	}
+	for _, want := range []string{
+		`href="` + revokePath + `" data-revoke-dialog="` + dialogID + `"`,
+		`<dialog class="upload-token-dialog" id="` + dialogID + `"`,
+		`action="` + revokePath + `" method="post"`,
+		`formmethod="dialog" autofocus`,
+	} {
+		if !strings.Contains(filtered.Body.String(), want) {
+			t.Errorf("filtered token list is missing %q", want)
+		}
+	}
+	if fallback := request(http.MethodGet, revokePath); fallback.Code != http.StatusOK {
+		t.Errorf("fallback confirmation returned %d, want 200", fallback.Code)
+	}
+	if revoked := request(http.MethodPost, revokePath); revoked.Code != http.StatusSeeOther || revoked.Header().Get("Location") != filteredPath {
+		t.Errorf("revoke returned %d with location %q, want 303 to %q", revoked.Code, revoked.Header().Get("Location"), filteredPath)
+	}
+	if count, err := store.CountAppUploadTokens(ctx, db, appUID); err != nil || count != 0 {
+		t.Errorf("app has %d tokens after revocation, want 0 (err: %v)", count, err)
 	}
 }

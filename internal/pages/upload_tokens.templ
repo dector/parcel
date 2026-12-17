@@ -14,7 +14,7 @@ templ newUploadToken(apps []store.CatalogApplication, formError string) {
 			<label for="token-scope">Scope</label>
 			<select id="token-scope" name="scope" required>
 				<option value="" selected disabled>Choose a scope</option>
-				<option value={ globalTokenScope }>Global (all apps)</option>
+				<option value={ globalTokenScope }>{ allProjectsLabel }</option>
 				for _, app := range apps {
 					<option value={ "app:" + app.UID }>{ app.Name }</option>
 				}
@@ -68,7 +68,7 @@ templ uploadTokenList(tokens []store.UploadToken, appUID, appName string) {
 	@uploadTokensLayout("Upload tokens", newUploadTokenAction()) {
 		if appUID != "" {
 			<div class="application-actions">
-				<p>Scope: <strong>{ appName }</strong></p>
+				<strong>{ appName }</strong>
 				<a class="application-back" href={ templ.URL(uploadTokensPath) }>Show all tokens</a>
 			</div>
 		}
@@ -83,57 +83,74 @@ templ uploadTokenList(tokens []store.UploadToken, appUID, appName string) {
 		} else {
 			<ul class="upload-token-list" aria-label="Active upload tokens">
 				for _, token := range tokens {
+					{{ dialogID := "revoke-upload-token-" + token.UID }}
 					<li class="application-panel upload-token-card">
-						<div class="application-section-heading">
-							<div class="upload-token-identity">
-								<span class="application-hint">Token ID</span>
-								<code>{ token.UID }</code>
-								<p class="upload-token-scope">
-									{ "Scope: " }
-									@uploadTokenScope(token)
-								</p>
-							</div>
-							<a class="application-back upload-token-revoke" href={ templ.URL(revokeUploadTokenPath(token.UID, appUID)) } aria-label={ "Revoke token " + token.UID }>Revoke</a>
+						<div class="upload-token-header">
+							<p class="upload-token-identity"><span class="application-hint">ID:</span> <code>{ token.UID }</code></p>
+							<a class="application-back upload-token-revoke" href={ templ.URL(revokeUploadTokenPath(token.UID, appUID)) } data-revoke-dialog={ dialogID } aria-label={ "Revoke token " + token.UID }>Revoke</a>
 						</div>
+						<p class="upload-token-scope">
+							@uploadTokenScope(token)
+						</p>
 						<div class="application-hint upload-token-dates">
-							if token.CreatedAt == "" {
-								<p>Creation date unknown</p>
-							} else {
-								<p>Created <time datetime={ token.CreatedAt }>{ formatApplicationDate(token.CreatedAt) }</time></p>
-							}
 							if token.LastUsedAt == "" {
 								<p>Last used: Not recorded</p>
 							} else {
 								<p>Last used: <time datetime={ token.LastUsedAt }>{ formatApplicationDate(token.LastUsedAt) }</time></p>
 							}
+							if token.CreatedAt == "" {
+								<p>Created: Unknown</p>
+							} else {
+								<p>Created: <time datetime={ token.CreatedAt }>{ formatApplicationDate(token.CreatedAt) }</time></p>
+							}
 						</div>
+						@revokeUploadTokenDialog(token, appUID, dialogID)
 					</li>
 				}
 			</ul>
+			<script src="/assets/upload-tokens.js" defer></script>
 		}
 	}
 }
 
 templ uploadTokenScope(token store.UploadToken) {
 	if token.AppUID == "" {
-		Global
+		{ allProjectsLabel }
 	} else {
 		<a class="application-back" href={ templ.URL(applicationPath(token.AppUID)) }>{ token.AppName }</a>
 	}
 }
 
+templ revokeUploadTokenDialog(token store.UploadToken, appUID, dialogID string) {
+	<dialog class="upload-token-dialog" id={ dialogID } aria-labelledby={ dialogID + "-title" } aria-describedby={ dialogID + "-warning" }>
+		<div class="application-panel">
+			<h2 id={ dialogID + "-title" }>Revoke upload token?</h2>
+			@revokeUploadTokenDetails(token, dialogID+"-warning")
+			<form class="application-actions" action={ templ.URL(revokeUploadTokenPath(token.UID, appUID)) } method="post">
+				<button class="application-action application-cancel" type="submit" formmethod="dialog" autofocus>Cancel</button>
+				<button class="primary application-action upload-token-danger" type="submit">Revoke token</button>
+			</form>
+		</div>
+	</dialog>
+}
+
+templ revokeUploadTokenDetails(token store.UploadToken, warningID string) {
+	<p class="upload-token-revoke-details">
+		<code>{ token.UID }</code>
+		<span class="upload-token-scope">
+			@uploadTokenScope(token)
+		</span>
+	</p>
+	<p id={ warningID }>Clients using this token won’t be able to start new uploads. This can’t be undone.</p>
+}
+
 templ confirmRevokeUploadToken(token store.UploadToken, appUID string) {
 	@uploadTokensLayout("Revoke upload token?", nil) {
 		<section class="application-panel" aria-label="Confirm revocation">
-			<p>Token ID: <code>{ token.UID }</code></p>
-			<p>
-				{ "Scope: " }
-				@uploadTokenScope(token)
-			</p>
-			<p>Clients using this token won’t be able to start new uploads. This can’t be undone.</p>
+			@revokeUploadTokenDetails(token, "revoke-token-warning")
 			<form class="application-actions" action={ templ.URL(revokeUploadTokenPath(token.UID, appUID)) } method="post">
-				<button class="primary application-action" type="submit">Revoke token</button>
 				<a class="application-back" href={ templ.URL(uploadTokensForAppPath(appUID)) }>Cancel</a>
+				<button class="primary application-action upload-token-danger" type="submit">Revoke token</button>
 			</form>
 		</section>
 	}

@@ -16,6 +16,7 @@ const (
 	uploadTokensPath   = "/admin/tokens"
 	newUploadTokenPath = uploadTokensPath + "/new"
 	globalTokenScope   = "global"
+	allProjectsLabel   = "All projects"
 )
 
 func registerUploadTokenRoutes(mux *http.ServeMux, db *sql.DB) {
@@ -127,7 +128,7 @@ func createUploadTokenHandler(db *sql.DB) http.HandlerFunc {
 		values := r.PostForm["scope"]
 		if len(values) == 1 {
 			if values[0] == globalTokenScope {
-				scope = "Global"
+				scope = allProjectsLabel
 			} else {
 				for _, app := range apps {
 					if values[0] == "app:"+app.UID {
@@ -138,7 +139,7 @@ func createUploadTokenHandler(db *sql.DB) http.HandlerFunc {
 			}
 		}
 		if scope == "" {
-			templ.Handler(newUploadToken(apps, "Choose Global or an existing app."), templ.WithStatus(http.StatusUnprocessableEntity)).ServeHTTP(w, r)
+			templ.Handler(newUploadToken(apps, "Choose All projects or an existing project."), templ.WithStatus(http.StatusUnprocessableEntity)).ServeHTTP(w, r)
 			return
 		}
 		tokenID, token, err := store.CreateUploadToken(r.Context(), db, uid)
