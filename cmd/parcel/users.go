@@ -17,7 +17,7 @@ const databasePath = "data/data.db"
 func createUser(ctx context.Context, username string) error {
 	fd := int(os.Stdin.Fd())
 	if !term.IsTerminal(fd) {
-		return errors.New("create-user requires a terminal for the password prompt")
+		return errors.New("ctl user new requires a terminal for the password prompt")
 	}
 	readPassword := func(prompt string) ([]byte, error) {
 		fmt.Fprint(os.Stderr, prompt)

@@ -5,10 +5,10 @@
 From the same working directory you use to run Parcel, create an account:
 
 ```sh
-go run ./cmd/parcel create-user alice
+go run ./cmd/parcel ctl user new --name alice
 ```
 
-Enter a password of at least 3 characters at the hidden prompt. For an installed binary, run `parcel create-user alice` instead. There is no public signup. All accounts have the same access to the catalog, APK downloads, and upload token management. Existing API upload tokens still work without a browser login.
+Enter a password of at least 3 characters at the hidden prompt. For an installed binary, run `parcel ctl user new --name alice` instead. There is no public signup. All accounts have the same access to the catalog, APK downloads, and upload token management. Existing API upload tokens still work without a browser login.
 
 Use **Sessions** in the header to sign out this browser or revoke another session on your account. Sessions have no server-side expiry. Parcel renews the browser cookie when you visit a signed-in page, but clearing cookies or leaving them unused beyond the browser’s lifetime limit can still require signing in again.
 

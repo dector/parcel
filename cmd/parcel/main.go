@@ -21,11 +21,11 @@ func main() {
 
 func run() error {
 	ctx := context.Background()
-	if len(os.Args) > 1 {
-		if len(os.Args) != 3 || os.Args[1] != "create-user" {
-			return fmt.Errorf("usage: parcel [create-user USERNAME]")
+	if args := os.Args[1:]; len(args) > 0 {
+		if len(args) != 5 || args[0] != "ctl" || args[1] != "user" || args[2] != "new" || args[3] != "--name" || args[4] == "" {
+			return fmt.Errorf("usage: parcel [ctl user new --name USERNAME]")
 		}
-		return createUser(ctx, os.Args[2])
+		return createUser(ctx, args[4])
 	}
 
 	db, err := store.Open(ctx, databasePath)
