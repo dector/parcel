@@ -43,6 +43,11 @@ android {
     buildConfigField("String", "PARCEL_SERVER_URL", serverUrl.toJavaStringLiteral())
   }
 
+  localProperties.getProperty("parcel.debugKeystore")?.trim()?.takeIf { it.isNotEmpty() }?.let { path ->
+    // Use a dedicated keystore with Android's standard debug alias and passwords.
+    signingConfigs.getByName("debug").storeFile = rootProject.file(path)
+  }
+
   buildTypes {
     release {
       isMinifyEnabled = false
