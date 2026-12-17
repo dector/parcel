@@ -24,8 +24,8 @@ type applicationForm struct {
 
 var androidPackageID = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$`)
 
-func RegisterApplicationRoutes(mux *http.ServeMux, db *sql.DB, secureCookies bool) {
-	auth := &browserAuth{db: db, secureCookies: secureCookies, passwordChecks: make(chan struct{}, 4)}
+func RegisterApplicationRoutes(mux *http.ServeMux, db *sql.DB) {
+	auth := &browserAuth{db: db, passwordChecks: make(chan struct{}, 4)}
 	protect := http.NewCrossOriginProtection().Handler
 	mux.HandleFunc("GET /login", auth.login)
 	mux.Handle("POST /login", protect(http.HandlerFunc(auth.login)))

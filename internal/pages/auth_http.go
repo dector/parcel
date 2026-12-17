@@ -22,16 +22,15 @@ const (
 
 type browserAuth struct {
 	db             *sql.DB
-	secureCookies  bool
 	passwordChecks chan struct{}
 }
 
 type sessionKey struct{}
 
-func (a *browserAuth) setCookie(w http.ResponseWriter, r *http.Request, token string, maxAge int) {
+func setSessionCookie(w http.ResponseWriter, token string, maxAge int) {
 	http.SetCookie(w, &http.Cookie{
 		Name: sessionCookieName, Value: token, Path: "/", MaxAge: maxAge,
-		HttpOnly: true, Secure: a.secureCookies || r.TLS != nil, SameSite: http.SameSiteLaxMode,
+		HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode,
 	})
 }
 
@@ -58,7 +57,7 @@ func (a *browserAuth) requireSession(next http.Handler) http.Handler {
 			return
 		}
 		if r.Method == http.MethodGet || r.Method == http.MethodHead {
-			a.setCookie(w, r, token, sessionCookieAge)
+			setSessionCookie(w, token, sessionCookieAge)
 		}
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), sessionKey{}, session)))
 	})
@@ -106,7 +105,7 @@ func (a *browserAuth) login(w http.ResponseWriter, r *http.Request) {
 		var token string
 		token, err = store.CreateSession(r.Context(), a.db, userID)
 		if err == nil {
-			a.setCookie(w, r, token, sessionCookieAge)
+			setSessionCookie(w, token, sessionCookieAge)
 			http.Redirect(w, r, destination, http.StatusSeeOther)
 			return
 		}
@@ -137,7 +136,7 @@ func (a *browserAuth) revoke(w http.ResponseWriter, r *http.Request) {
 		log.Printf("revoke session: %v", err)
 		http.Error(w, "Could not revoke the session.", http.StatusInternalServerError)
 	case uid == current.UID:
-		a.setCookie(w, r, "", -1)
+		setSessionCookie(w, "", -1)
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 	default:
 		http.Redirect(w, r, "/sessions", http.StatusSeeOther)

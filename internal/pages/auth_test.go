@@ -41,14 +41,14 @@ func TestBrowserAuth(t *testing.T) {
 	}
 	newMux := func(db *sql.DB) *http.ServeMux {
 		mux := http.NewServeMux()
-		RegisterApplicationRoutes(mux, db, true)
+		RegisterApplicationRoutes(mux, db)
 		mux.Handle("GET /assets/{name}", assets.Handler())
 		return mux
 	}
 	mux := newMux(db)
 	request := func(method, path string, form url.Values, cookie *http.Cookie, headers ...string) *httptest.ResponseRecorder {
 		t.Helper()
-		r := httptest.NewRequest(method, path, strings.NewReader(form.Encode()))
+		r := httptest.NewRequest(method, "http://localhost"+path, strings.NewReader(form.Encode()))
 		if form != nil {
 			r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		}
@@ -123,7 +123,7 @@ func TestBrowserAuth(t *testing.T) {
 	if html := w.Body.String(); !strings.Contains(html, "This browser") || !strings.Contains(html, otherAliceID) || strings.Contains(html, bobID) || strings.Contains(html, alice.Value) {
 		t.Fatal("sessions page should show only the user's session metadata")
 	}
-	if cookies := w.Result().Cookies(); len(cookies) != 1 || cookies[0].Value != alice.Value || cookies[0].MaxAge != sessionCookieAge || w.Header().Get("Cache-Control") != "no-store" {
+	if cookies := w.Result().Cookies(); len(cookies) != 1 || !cookies[0].Secure || cookies[0].Value != alice.Value || cookies[0].MaxAge != sessionCookieAge || w.Header().Get("Cache-Control") != "no-store" {
 		t.Fatal("an old session should survive restart and renew its browser cookie in a private response")
 	}
 
@@ -138,8 +138,8 @@ func TestBrowserAuth(t *testing.T) {
 
 	w = request("POST", revoke(aliceID), nil, alice)
 	check(w, 303, "/login")
-	if cookies := w.Result().Cookies(); len(cookies) != 1 || cookies[0].MaxAge >= 0 {
-		t.Fatal("sign out must clear the session cookie")
+	if cookies := w.Result().Cookies(); len(cookies) != 1 || !cookies[0].Secure || cookies[0].MaxAge >= 0 {
+		t.Fatal("sign out must clear the session cookie with the Secure flag")
 	}
 	check(request("GET", "/", nil, alice), 303, "/login?next=%2F")
 

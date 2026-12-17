@@ -6,7 +6,6 @@ import (
 	"log"
 	"net/http"
 	"os"
-	"strconv"
 	"time"
 
 	"parcel/internal/pages"
@@ -29,15 +28,6 @@ func run() error {
 		return createUser(ctx, os.Args[2])
 	}
 
-	var secureCookies bool
-	if value, ok := os.LookupEnv("PARCEL_SECURE_COOKIES"); ok {
-		var err error
-		secureCookies, err = strconv.ParseBool(value)
-		if err != nil {
-			return fmt.Errorf("PARCEL_SECURE_COOKIES must be true or false")
-		}
-	}
-
 	db, err := store.Open(ctx, databasePath)
 	if err != nil {
 		return err
@@ -50,7 +40,7 @@ func run() error {
 	}
 
 	mux := http.NewServeMux()
-	pages.RegisterApplicationRoutes(mux, db, secureCookies)
+	pages.RegisterApplicationRoutes(mux, db)
 	mux.Handle("GET /assets/{name}", assets.Handler())
 
 	server := &http.Server{
