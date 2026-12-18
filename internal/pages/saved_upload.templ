@@ -35,6 +35,28 @@ templ savedUploadDetails(appUID string, upload store.UploadDetails) {
 					<dt>Uploaded</dt>
 					<dd><time datetime={ upload.Version.UploadedAt } data-local-time="seconds">{ formatUploadTimestamp(upload.Version.UploadedAt) }</time></dd>
 				</div>
+				if upload.ReleaseNotes != "" {
+					<div>
+						<dt>Release notes</dt>
+						<dd class="application-release-notes">{ upload.ReleaseNotes }</dd>
+					</div>
+				}
+				if upload.GitCommit != "" && upload.GitDirty != nil {
+					<div>
+						<dt>Git commit</dt>
+						<dd><code>{ upload.GitCommit }</code></dd>
+					</div>
+					<div>
+						<dt>Git working tree at upload</dt>
+						<dd>
+							if *upload.GitDirty {
+								Dirty
+							} else {
+								Clean
+							}
+						</dd>
+					</div>
+				}
 			</dl>
 			if upload.Lost {
 				<span class="upload-lost-badge">Lost</span>

@@ -74,6 +74,8 @@ templ uploadAPKPreview(appUID, appName, token string, summary apkSummary) {
 					<input id="package-label" name="package_label" type="text" maxlength="120" aria-describedby="package-label-hint"/>
 					<p class="application-hint" id="package-label-hint">Leave blank to use the package ID as the label.</p>
 				}
+				<label for="release-notes">Release notes <span>(optional)</span></label>
+				<textarea id="release-notes" name="release_notes" rows="4" maxlength={ strconv.Itoa(maxReleaseNotesRunes) }></textarea>
 				<button class="primary application-action" type="submit">Confirm upload</button>
 			</form>
 			<form action={ templ.URL(previewPath + "/cancel") } method="post">

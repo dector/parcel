@@ -17,6 +17,7 @@ type ApplicationUpload struct {
 
 type UploadDetails struct {
 	ApplicationUpload
+	BuildMetadata
 	AppName, PackageLabel, PackageID, StoragePath string
 }
 
@@ -70,13 +71,15 @@ func FindApplicationUpload(ctx context.Context, db *sql.DB, appUID, uploadUID st
 	v := &upload.Version
 	err := db.QueryRowContext(ctx, `
 		SELECT u.uid, u.original_filename, b.version_code, COALESCE(b.version_name, ''),
-		       u.uploaded_at, apps.name, p.name, p.package_id, u.size_bytes, u.storage_path, u.lost
+		       u.uploaded_at, apps.name, p.name, p.package_id, u.size_bytes, u.storage_path, u.lost,
+		       COALESCE(b.release_notes, ''), COALESCE(b.git_commit, ''), b.git_dirty
 		FROM app_platforms p
 		JOIN apps ON apps.uid = p.app_uid
 		JOIN builds b ON b.app_platform_uid = p.uid
 		JOIN uploads u ON u.uid = b.upload_uid
 		WHERE p.app_uid = ? AND u.uid = ?`, appUID, uploadUID).
 		Scan(&upload.UID, &upload.Filename, &v.Code, &v.Name, &v.UploadedAt,
-			&upload.AppName, &upload.PackageLabel, &upload.PackageID, &upload.SizeBytes, &upload.StoragePath, &upload.Lost)
+			&upload.AppName, &upload.PackageLabel, &upload.PackageID, &upload.SizeBytes, &upload.StoragePath, &upload.Lost,
+			&upload.ReleaseNotes, &upload.GitCommit, &upload.GitDirty)
 	return upload, err
 }

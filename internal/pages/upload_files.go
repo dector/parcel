@@ -46,6 +46,7 @@ type apkSummary struct {
 
 type pendingAPK struct {
 	summary         apkSummary
+	metadata        store.BuildMetadata
 	path, sha256    string
 	appUID, appName string
 	expiresAt       time.Time
@@ -91,47 +92,87 @@ func (u *apkUploads) get(uid, token string, take bool) *pendingAPK {
 	return staged
 }
 
-func stageAPK(w http.ResponseWriter, r *http.Request) (*pendingAPK, error) {
-	// Allow room for the multipart headers while enforcing the exact file limit below.
+func stageAPK(w http.ResponseWriter, r *http.Request, allowMetadata bool) (*pendingAPK, error) {
+	// Allow room for the multipart headers and metadata beyond the exact file limit.
 	r.Body = http.MaxBytesReader(w, r.Body, maxAPKSize+(64<<10))
 	form, err := r.MultipartReader()
 	if err != nil {
 		return nil, errUploadForm
 	}
-	part, err := form.NextPart()
-	if err != nil {
-		return nil, fmt.Errorf("%w: %w", errUploadForm, err)
-	}
-	filename := part.FileName()
-	if part.FormName() != "apk" || filename == "" {
-		return nil, errUploadForm
-	}
 
-	file, err := os.CreateTemp("", "parcel-*.apk")
-	if err != nil {
-		return nil, err
-	}
+	var file *os.File
+	var filename string
+	var size int64
 	keep := false
 	defer func() {
-		_ = file.Close()
-		if !keep {
+		if file != nil && !keep {
+			_ = file.Close()
 			removeUploadFile(file.Name())
 		}
 	}()
 
 	hash := sha256.New()
-	size, err := io.Copy(io.MultiWriter(file, hash), io.LimitReader(part, maxAPKSize+1))
-	if err != nil {
-		return nil, fmt.Errorf("copy upload: %w", err)
-	}
-	if size > maxAPKSize {
-		return nil, errAPKTooLarge
-	}
-	if _, err := form.NextPart(); err != io.EOF {
+	fields := make(map[string]string)
+	for {
+		part, err := form.NextPart()
+		if err == io.EOF {
+			break
+		}
 		if err != nil {
 			return nil, fmt.Errorf("%w: %w", errUploadForm, err)
 		}
+		name := part.FormName()
+		if name == "apk" {
+			filename = part.FileName()
+			if file != nil || filename == "" {
+				return nil, errUploadForm
+			}
+			file, err = os.CreateTemp("", "parcel-*.apk")
+			if err != nil {
+				return nil, err
+			}
+			size, err = io.Copy(io.MultiWriter(file, hash), io.LimitReader(part, maxAPKSize+1))
+			if err != nil {
+				return nil, fmt.Errorf("copy upload: %w", err)
+			}
+			if size > maxAPKSize {
+				return nil, errAPKTooLarge
+			}
+			continue
+		}
+
+		if !allowMetadata || part.FileName() != "" {
+			return nil, errUploadForm
+		}
+		var limit int64
+		switch name {
+		case "release_notes":
+			limit = maxReleaseNotesRunes * 4
+		case "git_commit":
+			limit = 64
+		case "git_dirty":
+			limit = 5
+		default:
+			return nil, errUploadForm
+		}
+		if _, present := fields[name]; present {
+			return nil, fmt.Errorf("%w: send %s only once", errBuildMetadata, name)
+		}
+		value, err := io.ReadAll(io.LimitReader(part, limit+1))
+		if err != nil {
+			return nil, fmt.Errorf("%w: %w", errUploadForm, err)
+		}
+		if int64(len(value)) > limit {
+			return nil, fmt.Errorf("%w: %s is too long", errBuildMetadata, name)
+		}
+		fields[name] = string(value)
+	}
+	if file == nil {
 		return nil, errUploadForm
+	}
+	metadata, err := parseBuildMetadata(fields)
+	if err != nil {
+		return nil, err
 	}
 	if err := file.Close(); err != nil {
 		return nil, err
@@ -143,7 +184,7 @@ func stageAPK(w http.ResponseWriter, r *http.Request) (*pendingAPK, error) {
 	}
 	keep = true
 	return &pendingAPK{
-		path: file.Name(), sha256: hex.EncodeToString(hash.Sum(nil)),
+		path: file.Name(), sha256: hex.EncodeToString(hash.Sum(nil)), metadata: metadata,
 		summary: apkSummary{
 			Filename: filename, SizeBytes: size, PackageID: manifest.PackageID,
 			VersionCode: manifest.VersionCode, VersionName: manifest.VersionName,
@@ -169,7 +210,8 @@ func saveAPK(ctx context.Context, db *sql.DB, staged *pendingAPK, label string, 
 	}
 
 	err = store.SaveAPK(ctx, db, store.APKUpload{
-		UID: uid, AppUID: staged.appUID, PackageID: staged.summary.PackageID, PackageLabel: label,
+		BuildMetadata: staged.metadata,
+		UID:           uid, AppUID: staged.appUID, PackageID: staged.summary.PackageID, PackageLabel: label,
 		VersionCode: staged.summary.VersionCode, VersionName: staged.summary.VersionName,
 		OriginalFilename: staged.summary.Filename, SizeBytes: staged.summary.SizeBytes,
 		StoragePath: path, SHA256: staged.sha256, RequireRegisteredPackage: requireRegisteredPackage,

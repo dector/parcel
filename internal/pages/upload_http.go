@@ -50,7 +50,7 @@ func (u *apkUploads) stage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	staged, err := stageAPK(w, r)
+	staged, err := stageAPK(w, r, false)
 	if err != nil {
 		var limit *http.MaxBytesError
 		switch {
@@ -117,7 +117,7 @@ func (u *apkUploads) preview(w http.ResponseWriter, r *http.Request) {
 
 func (u *apkUploads) confirm(w http.ResponseWriter, r *http.Request) {
 	privateUploadResponse(w)
-	r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
+	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "Could not read the confirmation form.", http.StatusBadRequest)
 		return
@@ -125,6 +125,12 @@ func (u *apkUploads) confirm(w http.ResponseWriter, r *http.Request) {
 	label := strings.TrimSpace(r.PostForm.Get("package_label"))
 	if !utf8.ValidString(label) || utf8.RuneCountInString(label) > 120 || strings.ContainsRune(label, 0) {
 		http.Error(w, "Enter a valid package label of at most 120 characters.", http.StatusBadRequest)
+		return
+	}
+
+	notes, err := normalizeReleaseNotes(r.PostForm.Get("release_notes"))
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 
@@ -136,7 +142,8 @@ func (u *apkUploads) confirm(w http.ResponseWriter, r *http.Request) {
 	}
 	defer removeUploadFile(staged.path)
 
-	_, err := saveAPK(r.Context(), u.db, staged, label, false)
+	staged.metadata.ReleaseNotes = notes
+	_, err = saveAPK(r.Context(), u.db, staged, label, false)
 	if err == nil {
 		http.Redirect(w, r, applicationPath(uid), http.StatusSeeOther)
 		return

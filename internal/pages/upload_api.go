@@ -14,6 +14,7 @@ import (
 )
 
 type apiUpload struct {
+	buildMetadataJSON
 	UploadUID   string `json:"uploadUid"`
 	AppUID      string `json:"appUid"`
 	PackageID   string `json:"packageId"`
@@ -67,14 +68,16 @@ func uploadAPIHandler(db *sql.DB) http.HandlerFunc {
 			writeUploadAPIError(w, http.StatusUnsupportedMediaType, "unsupported_media_type", "Use multipart/form-data with one apk file.")
 			return
 		}
-		staged, err := stageAPK(w, r)
+		staged, err := stageAPK(w, r, true)
 		if err != nil {
 			var limit *http.MaxBytesError
 			switch {
 			case errors.Is(err, errAPKTooLarge), errors.As(err, &limit):
 				writeUploadAPIError(w, http.StatusRequestEntityTooLarge, "apk_too_large", "The APK must be no larger than 150 MB.")
+			case errors.Is(err, errBuildMetadata):
+				writeUploadAPIError(w, http.StatusBadRequest, "invalid_build_metadata", err.Error())
 			case errors.Is(err, errUploadForm):
-				writeUploadAPIError(w, http.StatusBadRequest, "invalid_form", "Send exactly one file in the apk field.")
+				writeUploadAPIError(w, http.StatusBadRequest, "invalid_form", "Send one file in the apk field, with optional release_notes, git_commit, and git_dirty fields.")
 			case errors.Is(err, errInvalidAPK):
 				writeUploadAPIError(w, http.StatusUnprocessableEntity, "invalid_apk", "Could not read the package ID or version code from this APK.")
 			default:
@@ -100,7 +103,8 @@ func uploadAPIHandler(db *sql.DB) http.HandlerFunc {
 			location := savedUploadPath(uid, uploadUID)
 			w.Header().Set("Location", location)
 			writeUploadAPIJSON(w, http.StatusCreated, apiUpload{
-				UploadUID: uploadUID, AppUID: uid, PackageID: summary.PackageID,
+				buildMetadataJSON: buildMetadataJSON(staged.metadata),
+				UploadUID:         uploadUID, AppUID: uid, PackageID: summary.PackageID,
 				VersionCode: summary.VersionCode, VersionName: summary.VersionName,
 				Filename: summary.Filename, SizeBytes: summary.SizeBytes, URL: location,
 			})

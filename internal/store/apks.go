@@ -12,8 +12,15 @@ import (
 
 var ErrPackageNotRegistered = errors.New("Android package ID is not registered")
 
+type BuildMetadata struct {
+	ReleaseNotes string
+	GitCommit    string
+	GitDirty     *bool
+}
+
 // APKUpload describes an APK file already saved by the caller.
 type APKUpload struct {
+	BuildMetadata
 	UID, AppUID, PackageID, PackageLabel, VersionName, OriginalFilename, StoragePath, SHA256 string
 	VersionCode, SizeBytes                                                                   int64
 	RequireRegisteredPackage                                                                 bool
@@ -82,8 +89,9 @@ func SaveAPK(ctx context.Context, db *sql.DB, upload APKUpload) error {
 		return ErrPackageExists
 	}
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO builds (uid, app_platform_uid, upload_uid, version_code, version_name)
-		VALUES (?, ?, ?, ?, ?)`, buildUID, packageUID, upload.UID, upload.VersionCode, upload.VersionName); err != nil {
+		INSERT INTO builds (uid, app_platform_uid, upload_uid, version_code, version_name, release_notes, git_commit, git_dirty)
+		VALUES (?, ?, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), ?)`, buildUID, packageUID, upload.UID,
+		upload.VersionCode, upload.VersionName, upload.ReleaseNotes, upload.GitCommit, upload.GitDirty); err != nil {
 		return fmt.Errorf("insert APK build: %w", err)
 	}
 	if err := tx.Commit(); err != nil {

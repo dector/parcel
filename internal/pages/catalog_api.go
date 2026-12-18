@@ -125,6 +125,7 @@ type catalogAPIBuild struct {
 
 type catalogAPIBuildDetails struct {
 	catalogAPIBuild
+	buildMetadataJSON
 	PackageID    string  `json:"packageId"`
 	PackageLabel string  `json:"packageLabel"`
 	DownloadPath *string `json:"downloadPath"`
@@ -214,7 +215,8 @@ func catalogBuildAPI(db *sql.DB, download bool) func(http.ResponseWriter, *http.
 			return
 		}
 		details := catalogAPIBuildDetails{
-			catalogAPIBuild: newCatalogAPIBuild(upload.ApplicationUpload), PackageID: upload.PackageID, PackageLabel: upload.PackageLabel,
+			buildMetadataJSON: buildMetadataJSON(upload.BuildMetadata),
+			catalogAPIBuild:   newCatalogAPIBuild(upload.ApplicationUpload), PackageID: upload.PackageID, PackageLabel: upload.PackageLabel,
 		}
 		if details.DownloadAvailable {
 			path := catalogAppsPath + "/" + url.PathEscape(appUID) + "/builds/" + url.PathEscape(upload.UID) + "/download"

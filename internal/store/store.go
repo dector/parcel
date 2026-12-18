@@ -33,6 +33,9 @@ var uploadTokenLastUsedAtMigration string
 //go:embed migrations/007_upload_lost.sql
 var uploadLostMigration string
 
+//go:embed migrations/008_build_git_metadata.sql
+var buildGitMetadataMigration string
+
 // Open creates the database if needed and applies its schema migrations.
 func Open(ctx context.Context, path string) (*sql.DB, error) {
 	path, err := filepath.Abs(path)
@@ -104,6 +107,11 @@ func migrate(ctx context.Context, db *sql.DB) error {
 		}
 		fallthrough
 	case 7:
+		if _, err := tx.ExecContext(ctx, buildGitMetadataMigration); err != nil {
+			return err
+		}
+		fallthrough
+	case 8:
 		// The database is already up to date.
 	default:
 		return fmt.Errorf("unsupported schema version %d", version)

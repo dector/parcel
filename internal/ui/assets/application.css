@@ -10,7 +10,7 @@
 .application-form { gap: 8px; }
 .application-form label:not(:first-child) { margin-top: 8px; }
 .application-form label > span, .application-hint, .application-records code { color: var(--muted); }
-.application-form input, .application-form select {
+.application-form input, .application-form select, .application-form textarea {
   width: 100%;
   min-width: 0;
   padding: 9px 12px;
@@ -44,6 +44,7 @@
 .application-apk-details { display: grid; gap: 8px; margin: 0; }
 .application-apk-details dt { color: var(--muted); }
 .application-apk-details dd { margin: 0; overflow-wrap: anywhere; }
+.application-release-notes { white-space: pre-wrap; }
 .application-confirm-form { display: grid; }
 .application-cancel { border-radius: 9999px; background: var(--surface-high); color: var(--text); }
 

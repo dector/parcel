@@ -11,7 +11,9 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -19,14 +21,19 @@ import (
 	"golang.org/x/term"
 )
 
+type uploadMetadata struct {
+	notes, gitCommit string
+	gitDirty         bool
+}
+
 func uploadAPK(ctx context.Context, cmd *cli.Command) error {
 	initToken := cmd.Bool("init")
 	if initToken {
-		if cmd.Args().Len() != 0 || cmd.Bool("init-package-id") {
+		if cmd.Args().Len() != 0 || cmd.Bool("init-package-id") || cmd.IsSet("notes") || cmd.IsSet("include-git") {
 			return errors.New("usage: parcel upload [--server NAME] --init")
 		}
 	} else if cmd.Args().Len() != 1 {
-		return errors.New("usage: parcel upload [--server NAME] [--init-package-id] APK")
+		return errors.New("usage: parcel upload [--server NAME] [--init-package-id] [--notes TEXT] [--include-git] APK")
 	}
 	uid, linkedServer, err := readRepoConfig(ctx)
 	if err != nil {
@@ -65,12 +72,31 @@ func uploadAPK(ctx context.Context, cmd *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	link, err := postAPK(ctx, base, uid, token, file, info, cmd.Bool("init-package-id"))
+	metadata := uploadMetadata{notes: cmd.String("notes")}
+	if cmd.Bool("include-git") {
+		metadata.gitCommit, metadata.gitDirty, err = gitBuildMetadata(ctx)
+		if err != nil {
+			return err
+		}
+	}
+	link, err := postAPK(ctx, base, uid, token, file, info, cmd.Bool("init-package-id"), metadata)
 	if err != nil {
 		return fmt.Errorf("upload APK: %w", err)
 	}
 	fmt.Fprintln(cmd.Writer, link)
 	return nil
+}
+
+func gitBuildMetadata(ctx context.Context) (string, bool, error) {
+	commit, err := exec.CommandContext(ctx, "git", "rev-parse", "--verify", "HEAD^{commit}").Output()
+	if err != nil {
+		return "", false, fmt.Errorf("--include-git requires a Git checkout with a commit: %w", err)
+	}
+	status, err := exec.CommandContext(ctx, "git", "--no-optional-locks", "status", "--porcelain=v1", "--untracked-files=normal", "--ignore-submodules=none").Output()
+	if err != nil {
+		return "", false, fmt.Errorf("read Git working tree status: %w", err)
+	}
+	return strings.TrimSpace(string(commit)), len(status) != 0, nil
 }
 
 func selectUploadServer(servers []serverConfig, linked, requested string) (serverConfig, error) {
@@ -143,10 +169,23 @@ func promptUploadToken(server string, base *url.URL, uid string) (string, error)
 	return string(token), nil
 }
 
-func postAPK(ctx context.Context, base *url.URL, uid, token string, file *os.File, info os.FileInfo, initPackageID bool) (string, error) {
+func postAPK(ctx context.Context, base *url.URL, uid, token string, file *os.File, info os.FileInfo, initPackageID bool, metadata uploadMetadata) (string, error) {
 	// Buffer only the multipart framing, so the APK can stream with a known length.
 	var frame bytes.Buffer
 	form := multipart.NewWriter(&frame)
+	if metadata.notes != "" {
+		if err := form.WriteField("release_notes", metadata.notes); err != nil {
+			return "", err
+		}
+	}
+	if metadata.gitCommit != "" {
+		if err := form.WriteField("git_commit", metadata.gitCommit); err != nil {
+			return "", err
+		}
+		if err := form.WriteField("git_dirty", strconv.FormatBool(metadata.gitDirty)); err != nil {
+			return "", err
+		}
+	}
 	filename := filepath.Base(file.Name())
 	if strings.ContainsAny(filename, "\r\n") {
 		return "", errors.New("APK filename must not contain line breaks")
