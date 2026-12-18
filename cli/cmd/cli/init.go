@@ -18,7 +18,7 @@ import (
 
 func initServer(ctx context.Context, cmd *cli.Command) error {
 	if cmd.Args().Present() {
-		return errors.New("usage: parcel +init")
+		return errors.New("usage: parcel init")
 	}
 	path, doc, servers, err := readManifest()
 	if err != nil {

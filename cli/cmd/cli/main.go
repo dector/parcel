@@ -13,7 +13,7 @@ func main() {
 		Name:  "parcel",
 		Usage: "Command-line client for Parcel",
 		Commands: []*cli.Command{
-			{Name: "+init", Usage: "Add a Parcel server to your global config", Action: initServer},
+			{Name: "init", Usage: "Add a Parcel server to your global config", Action: initServer},
 			{Name: "link", Usage: "Link the current directory to a Parcel app and save its upload token", Action: linkRepo},
 			{
 				Name:      "upload",

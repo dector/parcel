@@ -92,7 +92,7 @@ func gitBuildMetadata(ctx context.Context) (string, bool, error) {
 
 func selectUploadServer(servers []serverConfig, linked, requested string) (serverConfig, error) {
 	if len(servers) == 0 {
-		return serverConfig{}, errors.New("no servers configured; run parcel +init first")
+		return serverConfig{}, errors.New("no servers configured; run parcel init first")
 	}
 	if linked != "" && requested != "" && linked != requested {
 		return serverConfig{}, fmt.Errorf("this app is linked to server %q; --server cannot change it", linked)
@@ -112,7 +112,7 @@ func selectUploadServer(servers []serverConfig, linked, requested string) (serve
 			return server, nil
 		}
 	}
-	return serverConfig{}, fmt.Errorf("server %q is not configured; run parcel +init to add it", name)
+	return serverConfig{}, fmt.Errorf("server %q is not configured; run parcel init to add it", name)
 }
 
 func uploadToken(server string, base *url.URL, uid string) (string, error) {
