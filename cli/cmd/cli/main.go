@@ -14,13 +14,12 @@ func main() {
 		Usage: "Command-line client for Parcel",
 		Commands: []*cli.Command{
 			{Name: "+init", Usage: "Add a Parcel server to your global config", Action: initServer},
-			{Name: "init", Usage: "Link the current directory to a Parcel app", Action: initRepo},
+			{Name: "link", Usage: "Link the current directory to a Parcel app and save its upload token", Action: linkRepo},
 			{
 				Name:      "upload",
 				Usage:     "Upload an APK to the linked app",
-				ArgsUsage: "[APK]",
+				ArgsUsage: "APK",
 				Flags: []cli.Flag{
-					&cli.BoolFlag{Name: "init", Usage: "Save an upload token for the linked app without uploading an APK"},
 					&cli.StringFlag{Name: "server", Usage: "Server name for a link that does not specify one"},
 					&cli.BoolFlag{Name: "init-package-id", Usage: "Register the APK's package ID on first upload (requires a token scoped to this app)"},
 					&cli.StringFlag{Name: "notes", Usage: "Attach release notes to the build"},

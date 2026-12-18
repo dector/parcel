@@ -24,18 +24,22 @@ func initServer(ctx context.Context, cmd *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	p := newPrompts()
+	_, err = setupServer(ctx, newPrompts(), path, doc, servers)
+	return err
+}
+
+func setupServer(ctx context.Context, p prompts, path string, doc *kdly.Document, servers []serverConfig) (serverConfig, error) {
 	rawURL, err := p.ask("Server URL: ")
 	if err != nil {
-		return err
+		return serverConfig{}, err
 	}
 	base, err := serverURL(rawURL)
 	if err != nil {
-		return err
+		return serverConfig{}, err
 	}
 	name, err := p.ask("Server name [default]: ")
 	if err != nil {
-		return err
+		return serverConfig{}, err
 	}
 	if name == "" {
 		name = "default"
@@ -45,7 +49,7 @@ func initServer(ctx context.Context, cmd *cli.Command) error {
 		if server.name == name {
 			ok, err := p.confirm(fmt.Sprintf("Replace server %q?", name))
 			if err != nil || !ok {
-				return err
+				return serverConfig{}, err
 			}
 			existing = &doc.Nodes[server.nodeIndex]
 			break
@@ -55,10 +59,10 @@ func initServer(ctx context.Context, cmd *cli.Command) error {
 		Status string `json:"status"`
 	}
 	if err := fetchJSON(ctx, base, "health", "", &health); err != nil {
-		return fmt.Errorf("server health check: %w", err)
+		return serverConfig{}, fmt.Errorf("server health check: %w", err)
 	}
 	if health.Status != "ok" {
-		return errors.New("server health check: expected status ok")
+		return serverConfig{}, errors.New("server health check: expected status ok")
 	}
 	properties := []kdly.Property{stringProperty("name", name), stringProperty("url", base.String())}
 	if existing != nil {
@@ -67,35 +71,42 @@ func initServer(ctx context.Context, cmd *cli.Command) error {
 		doc.Nodes = append(doc.Nodes, kdly.Node{Name: "server", Properties: properties})
 	}
 	if err := saveManifest(path, doc); err != nil {
-		return err
+		return serverConfig{}, err
 	}
 	fmt.Printf("Saved server %q in %s\n", name, path)
-	return nil
+	return serverConfig{name: name, url: base.String()}, nil
 }
 
-func initRepo(ctx context.Context, cmd *cli.Command) error {
+func linkRepo(ctx context.Context, cmd *cli.Command) error {
 	if cmd.Args().Present() {
-		return errors.New("usage: parcel init")
+		return errors.New("usage: parcel link")
 	}
 	if _, err := os.Lstat(repoConfigPath); err == nil {
 		return fmt.Errorf("%s already exists; it was not changed", repoConfigPath)
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	_, _, servers, err := readManifest()
+	path, doc, servers, err := readManifest()
 	if err != nil {
 		return err
 	}
-	if len(servers) == 0 {
-		return errors.New("no servers configured; run parcel +init first")
-	}
 	fd := int(os.Stdin.Fd())
 	if !term.IsTerminal(fd) {
-		return errors.New("parcel init requires a terminal for the upload token prompt")
+		return errors.New("parcel link requires a terminal for the upload token prompt")
 	}
 	p := newPrompts()
-	server := servers[0]
-	if len(servers) > 1 {
+	var server serverConfig
+	switch len(servers) {
+	case 0:
+		fmt.Fprintln(os.Stderr, "Server setup required: no Parcel servers are configured.")
+		server, err = setupServer(ctx, p, path, doc, servers)
+		if err != nil {
+			return err
+		}
+		fmt.Fprintln(os.Stderr, "Now linking…")
+	case 1:
+		server = servers[0]
+	default:
 		for i, candidate := range servers {
 			fmt.Fprintf(os.Stderr, "%d. %q (%q)\n", i+1, candidate.name, candidate.url)
 		}
@@ -131,8 +142,8 @@ func initRepo(ctx context.Context, cmd *cli.Command) error {
 		return errors.New("no apps available for this upload token")
 	}
 	for _, app := range apps {
-		if app.UID == "" {
-			return errors.New("server returned an app without a UID")
+		if !validAppUID(app.UID) {
+			return errors.New("server returned an app without a valid UID")
 		}
 	}
 	index := 0
@@ -150,10 +161,18 @@ func initRepo(ctx context.Context, cmd *cli.Command) error {
 	if err != nil || !ok {
 		return err
 	}
+	credentialPath, err := uploadTokenPath(base, app.UID)
+	if err != nil {
+		return err
+	}
+	// Save the token first so a credential write failure doesn't leave a project that can't be linked again.
+	if err := saveUploadToken(credentialPath, string(token)); err != nil {
+		return fmt.Errorf("save upload token: %w", err)
+	}
 	if err := saveRepoConfig(app.UID, server.name); err != nil {
 		return err
 	}
-	fmt.Printf("Saved %s\n", repoConfigPath)
+	fmt.Printf("Saved %s and upload token\n", repoConfigPath)
 	return nil
 }
 

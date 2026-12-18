@@ -132,9 +132,7 @@ func readRepoConfig(ctx context.Context) (uid, server string, err error) {
 					}
 				}
 			}
-			if uid == "" || strings.ContainsFunc(uid, func(r rune) bool {
-				return !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' || r == '_')
-			}) {
+			if !validAppUID(uid) {
 				return "", "", fmt.Errorf("%s needs a valid app UID", path)
 			}
 			return uid, server, nil
@@ -143,10 +141,16 @@ func readRepoConfig(ctx context.Context) (uid, server string, err error) {
 			return "", "", err
 		}
 		if dir == root {
-			return "", "", fmt.Errorf("no %s found; run parcel init from your project directory", repoConfigPath)
+			return "", "", fmt.Errorf("no %s found; run parcel link from your project directory", repoConfigPath)
 		}
 		dir = filepath.Dir(dir)
 	}
+}
+
+func validAppUID(uid string) bool {
+	return uid != "" && !strings.ContainsFunc(uid, func(r rune) bool {
+		return !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' || r == '_')
+	})
 }
 
 func saveRepoConfig(uid, server string) error {

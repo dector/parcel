@@ -27,12 +27,7 @@ type uploadMetadata struct {
 }
 
 func uploadAPK(ctx context.Context, cmd *cli.Command) error {
-	initToken := cmd.Bool("init")
-	if initToken {
-		if cmd.Args().Len() != 0 || cmd.Bool("init-package-id") || cmd.IsSet("notes") || cmd.IsSet("include-git") {
-			return errors.New("usage: parcel upload [--server NAME] --init")
-		}
-	} else if cmd.Args().Len() != 1 {
+	if cmd.Args().Len() != 1 {
 		return errors.New("usage: parcel upload [--server NAME] [--init-package-id] [--notes TEXT] [--include-git] APK")
 	}
 	uid, linkedServer, err := readRepoConfig(ctx)
@@ -50,10 +45,6 @@ func uploadAPK(ctx context.Context, cmd *cli.Command) error {
 	base, err := serverURL(server.url)
 	if err != nil {
 		return fmt.Errorf("server %q: %w", server.name, err)
-	}
-
-	if initToken {
-		return initUploadToken(ctx, cmd.Writer, server.name, base, uid)
 	}
 
 	file, err := os.Open(cmd.Args().First())
@@ -136,16 +127,14 @@ func uploadToken(server string, base *url.URL, uid string) (string, error) {
 	if err == nil {
 		defer clear(data)
 		token := bytes.TrimSpace(data)
-		if len(token) == 0 {
-			return "", errors.New("saved upload token is empty; run parcel upload --init to replace it")
+		if len(token) > 0 {
+			return string(token), nil
 		}
-		return string(token), nil
-	}
-	if !errors.Is(err, os.ErrNotExist) {
+	} else if !errors.Is(err, os.ErrNotExist) {
 		return "", fmt.Errorf("read saved upload token: %w", err)
 	}
-	if !term.IsTerminal(int(os.Stdin.Fd())) {
-		return "", errors.New("no saved upload token; set PARCEL_UPLOAD_TOKEN or run parcel upload --init from a terminal")
+	if os.Getenv("CI") != "" || !term.IsTerminal(int(os.Stdin.Fd())) {
+		return "", errors.New("no saved upload token; set PARCEL_UPLOAD_TOKEN or upload from an interactive terminal outside CI")
 	}
 	return promptUploadToken(server, base, uid)
 }
